@@ -1,0 +1,67 @@
+// 열쇠가 있는 기능의 도구만 목록에 나온다
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { connect } from './helpers.mjs';
+
+const NAVER = { NAVER_ID: 'tester', NAVER_APP_PASSWORD: 'x' };
+const MAPS = { NAVER_MAPS_CLIENT_ID: 'a', NAVER_MAPS_CLIENT_SECRET: 'b' };
+const HUB = { NAVER_API_HUB_CLIENT_ID: 'c', NAVER_API_HUB_CLIENT_SECRET: 'd' };
+
+const MAIL = ['mail_create_draft', 'mail_get_attachment', 'mail_list_folders', 'mail_read', 'mail_search', 'mail_thread'];
+const CAL = ['calendar_create_event', 'calendar_events', 'calendar_get_event', 'calendar_list', 'calendar_update_event'];
+
+async function toolsWith(env) {
+  const s = await connect(env);
+  try { return await s.tools(); } finally { await s.close(); }
+}
+
+test('열쇠가 없으면 도구가 없음', async () => {
+  assert.deepEqual(await toolsWith({}), []);
+});
+
+test('아이디 + 비밀번호 하나만 있으면 안 켜짐', async () => {
+  assert.deepEqual(await toolsWith({ NAVER_ID: 'tester' }), []);
+  assert.deepEqual(await toolsWith({ NAVER_MAPS_CLIENT_ID: 'a' }), []);
+});
+
+test('네이버 아이디만 → 메일 · 달력 (보내기 · 지우기 없음)', async () => {
+  assert.deepEqual(await toolsWith(NAVER), [...CAL, ...MAIL].sort());
+});
+
+test('메일 · 달력을 따로 끌 수 있음', async () => {
+  assert.deepEqual(await toolsWith({ ...NAVER, NAVER_MCP_CALENDAR: 'off' }), MAIL);
+  assert.deepEqual(await toolsWith({ ...NAVER, NAVER_MCP_MAIL: 'off' }), CAL);
+});
+
+test('지도 열쇠만 → 지도 도구', async () => {
+  assert.deepEqual(await toolsWith(MAPS), ['map_driving_route', 'map_geocode', 'map_reverse_geocode', 'map_route_links']);
+});
+
+test('장소 검색 열쇠만 → 장소 검색 · 링크', async () => {
+  assert.deepEqual(await toolsWith(HUB), ['map_route_links', 'place_search']);
+});
+
+test('달력 + 지도 → 묶음 기능', async () => {
+  const t = await toolsWith({ ...NAVER, ...MAPS, NAVER_MCP_MAIL: 'off' });
+  assert.ok(t.includes('plan_departure'));
+  const t2 = await toolsWith({ ...NAVER, ...HUB, NAVER_MCP_MAIL: 'off' });
+  assert.ok(!t2.includes('plan_departure'), '자동차 길(지도 열쇠) 없이 묶음 기능은 안 켜짐');
+});
+
+test('보내기 · 지우기는 켜야만 나옴', async () => {
+  const t = await toolsWith({ ...NAVER, NAVER_MCP_ALLOW_SEND: 'true', NAVER_MCP_ALLOW_DELETE: 'true' });
+  assert.ok(t.includes('mail_send'));
+  assert.ok(t.includes('calendar_delete_event'));
+  const t2 = await toolsWith({ ...NAVER, NAVER_MCP_ALLOW_SEND: 'yes please' });
+  assert.ok(!t2.includes('mail_send'), '알 수 없는 값은 꺼짐');
+});
+
+test('읽기 도구는 readOnlyHint, 쓰기 도구는 아님', async () => {
+  const s = await connect({ ...NAVER, ...MAPS, ...HUB });
+  try {
+    const list = (await s.client.listTools()).tools;
+    const ro = list.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name);
+    for (const n of ['mail_search', 'mail_read', 'calendar_events', 'map_geocode', 'place_search', 'plan_departure']) assert.ok(ro.includes(n), n);
+    for (const n of ['mail_create_draft', 'calendar_create_event', 'calendar_update_event']) assert.ok(!ro.includes(n), n);
+  } finally { await s.close(); }
+});

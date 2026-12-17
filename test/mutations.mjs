@@ -1,0 +1,59 @@
+// 변이 시험: 지켜야 할 장치를 일부러 망가뜨린 사본에서 시험이 실패하는지 본다.
+//   node test/mutations.mjs
+import { cpSync, mkdtempSync, readFileSync, writeFileSync, symlinkSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { ROOT } from './helpers.mjs';
+
+const MUTANTS = [
+  {
+    name: '1. 보내기 허용 검사를 지운 사본',
+    file: 'src/mail/tools.ts',
+    from: 'if (mail.allowSend) {',
+    to: 'if (true) {',
+    alsoFile: 'src/mail/service.ts',
+    alsoFrom: "if (!this.cfg.allowSend) throw new ToolError('DISABLED', '보내기가 꺼져 있어');",
+    alsoTo: '',
+    test: 'test/mail.test.mjs',
+  },
+  {
+    name: '2. 고치기에서 If-Match를 뺀 사본',
+    file: 'src/calendar/caldav.ts',
+    from: "contentType: 'text/calendar; charset=utf-8', headers: { 'If-Match': etag } });",
+    to: "contentType: 'text/calendar; charset=utf-8', headers: {} });",
+    test: 'test/calendar.test.mjs',
+  },
+  {
+    name: '3. 음력 예외 펼침을 망가뜨린 사본',
+    file: 'src/calendar/ics.ts',
+    from: 'const ex = byWall.get(k) || byEpoch.get(sMs);',
+    to: 'const ex = undefined as any;',
+    test: 'test/calendar.test.mjs',
+  },
+];
+
+let bad = 0;
+for (const m of MUTANTS) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'naver-mcp-mutant-'));
+  cpSync(ROOT, dir, { recursive: true, filter: (src) => !/[\\/](node_modules|dist|\.git)([\\/]|$)/.test(path.relative(ROOT, src) ? '/' + path.relative(ROOT, src) : '') });
+  symlinkSync(path.join(ROOT, 'node_modules'), path.join(dir, 'node_modules'), 'junction');
+  const patch = (f, a, b) => {
+    const p = path.join(dir, f);
+    const s = readFileSync(p, 'utf8');
+    if (!s.includes(a)) throw new Error(`변이 자리를 못 찾음: ${f}`);
+    writeFileSync(p, s.replace(a, b));
+  };
+  patch(m.file, m.from, m.to);
+  if (m.alsoFile) patch(m.alsoFile, m.alsoFrom, m.alsoTo);
+  const build = spawnSync('npx', ['tsc', '-p', 'tsconfig.json'], { cwd: dir, encoding: 'utf8' });
+  if (build.status !== 0) { console.log(`?? ${m.name}: 빌드 실패 — 변이가 잘못됨\n${build.stdout}`); bad++; rmSync(dir, { recursive: true, force: true }); continue; }
+  const t = spawnSync(process.execPath, ['--test', '--test-concurrency=1', m.test], { cwd: dir, encoding: 'utf8', timeout: 300000 });
+  const failed = (t.stdout.match(/^# fail (\d+)/m) || [])[1];
+  const caught = t.status !== 0 && Number(failed) > 0;
+  console.log(`${caught ? 'CAUGHT' : 'MISSED'} ${m.name} — 실패한 시험 ${failed ?? '?'}개`);
+  if (!caught) bad++;
+  rmSync(dir, { recursive: true, force: true });
+}
+console.log(bad ? `변이 ${bad}개를 놓침` : '변이 3개 모두 잡힘');
+process.exit(bad ? 1 : 0);
