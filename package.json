@@ -1,0 +1,63 @@
+{
+  "name": "naver-mcp",
+  "version": "0.1.0",
+  "description": "네이버 메일 · 달력 · 지도를 하나로 묶은 MCP 서버 (Naver Mail, Calendar and Maps in one MCP server)",
+  "mcpName": "io.github.mrshinds/naver-mcp",
+  "type": "module",
+  "bin": {
+    "naver-mcp": "dist/index.js"
+  },
+  "main": "dist/index.js",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "server.json"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test --test-concurrency=1 test/*.test.mjs",
+    "test:mutations": "node test/mutations.mjs",
+    "prepack": "npm run build"
+  },
+  "keywords": [
+    "mcp",
+    "naver",
+    "네이버",
+    "naver-mail",
+    "naver-calendar",
+    "naver-maps",
+    "caldav",
+    "imap",
+    "claude"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mrshinds/naver-mcp.git"
+  },
+  "homepage": "https://github.com/mrshinds/naver-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/mrshinds/naver-mcp/issues"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "ical.js": "^2.2.1",
+    "imapflow": "^2.15.0",
+    "mailparser": "^3.15.5",
+    "nodemailer": "^10.6.7",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/mailparser": "^3.9.0",
+    "@types/node": "^26.6.12",
+    "@types/nodemailer": "^8.0.2",
+    "@types/smtp-server": "^3.5.13",
+    "iconv-lite": "^0.7.3",
+    "smtp-server": "^3.22.0",
+    "typescript": "^7.1.2"
+  }
+}

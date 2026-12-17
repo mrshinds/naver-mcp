@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+.env.*
+*.log
+*.tgz
+measure-out/
+!.env.example
