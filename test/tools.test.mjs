@@ -1,4 +1,4 @@
-// 열쇠가 있는 기능의 도구만 목록에 나온다
+// 열쇠가 있는 기능의 도구만 목록에 나온다 (연결 점검은 늘 나온다)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { connect } from './helpers.mjs';
@@ -12,10 +12,14 @@ const CAL = ['calendar_create_event', 'calendar_events', 'calendar_get_event', '
 
 async function toolsWith(env) {
   const s = await connect(env);
-  try { return await s.tools(); } finally { await s.close(); }
+  try {
+    const t = await s.tools();
+    assert.ok(t.includes('naver_mcp_check'), '연결 점검은 늘 나옴');
+    return t.filter((x) => x !== 'naver_mcp_check');
+  } finally { await s.close(); }
 }
 
-test('열쇠가 없으면 도구가 없음', async () => {
+test('열쇠가 없으면 연결 점검만 나옴', async () => {
   assert.deepEqual(await toolsWith({}), []);
 });
 

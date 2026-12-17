@@ -24,9 +24,11 @@ export interface Config {
 
 const on = (v: string | undefined) => /^(1|true|yes|on)$/i.test(String(v ?? '').trim());
 const off = (v: string | undefined) => /^(0|false|no|off)$/i.test(String(v ?? '').trim());
+// 설치형(.mcpb)에서 비워 둔 칸은 「${user_config.…}」 글자 그대로 넘어올 수 있어 빈 값으로 본다
+const UNFILLED = /^\$\{[^}]+\}$/;
 const val = (v: string | undefined) => {
   const s = String(v ?? '').trim();
-  return s ? s : null;
+  return s && !UNFILLED.test(s) ? s : null;
 };
 const num = (v: string | undefined, d: number) => {
   const n = Number(v);

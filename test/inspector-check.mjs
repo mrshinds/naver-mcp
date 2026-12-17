@@ -45,16 +45,17 @@ const ver = spawnSync('npx', ['-y', '@modelcontextprotocol/inspector@latest', '-
 console.log(`inspector ${ver}`);
 
 const none = await inspect({}, ['--method', 'tools/list']);
-check('열쇠 없음 → 도구 0개', Array.isArray(none.tools) && none.tools.length === 0);
+check('열쇠 없음 → 연결 점검 하나만', Array.isArray(none.tools) && none.tools.length === 1 && none.tools[0].name === 'naver_mcp_check');
 
 const all = await inspect(ENV, ['--method', 'tools/list']);
 const names = (all.tools || []).map((t) => t.name);
-check('모든 열쇠 → 도구 17개(보내기 · 지우기 제외)', names.length === 17 && !names.includes('mail_send') && !names.includes('calendar_delete_event'), names.join(' '));
+check('모든 열쇠 → 도구 18개(보내기 · 지우기 제외)', names.length === 18 && !names.includes('mail_send') && !names.includes('calendar_delete_event'), names.join(' '));
 
 const onlyMaps = await inspect({ NAVER_MAPS_CLIENT_ID: 'a', NAVER_MAPS_CLIENT_SECRET: 'b' }, ['--method', 'tools/list']);
-check('지도 열쇠만 → 메일 · 달력 도구 숨음', (onlyMaps.tools || []).every((t) => !/^(mail|calendar)_|plan_departure/.test(t.name)));
+check('지도 열쇠만 → 메일 · 달력 도구 숨음', (onlyMaps.tools || []).length > 0 && (onlyMaps.tools || []).every((t) => !/^(mail|calendar)_|plan_departure/.test(t.name)));
 
 const calls = [
+  ['naver_mcp_check', []],
   ['calendar_list', []],
   ['calendar_events', ['--tool-arg', 'start=2026-12-20', '--tool-arg', 'end=2026-12-20']],
   ['mail_search', []],

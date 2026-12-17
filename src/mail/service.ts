@@ -276,6 +276,26 @@ export class MailService {
     });
   }
 
+  // 보내지 않고 SMTP 로그인만 확인한다 (연결 점검용)
+  async verifySmtp() {
+    const transport = nodemailer.createTransport({
+      host: this.cfg.smtp.host,
+      port: this.cfg.smtp.port,
+      secure: this.cfg.smtp.secure,
+      auth: { user: this.cfg.user, pass: this.cfg.password },
+      connectionTimeout: 15000,
+    });
+    try {
+      await transport.verify();
+    } catch (err) {
+      const e = err as { code?: string; responseCode?: number };
+      if (e?.code === 'EAUTH') throw new ToolError('NAVER_AUTH', '보내기(SMTP) 로그인에 실패했어');
+      throw new ToolError('SMTP', `보내기 서버에 닿지 못했어 (${e?.code || e?.responseCode || 'error'})`);
+    } finally {
+      transport.close();
+    }
+  }
+
   async send(m: Message) {
     if (!this.cfg.allowSend) throw new ToolError('DISABLED', '보내기가 꺼져 있어');
     const extra = m.replyTo ? await this.withClient((c) => this.replyHeaders(c, m.replyTo)) : {};

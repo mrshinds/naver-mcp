@@ -3,7 +3,6 @@
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { createRequire } from 'node:module';
 import { loadConfig, type Config } from './config.js';
 import { MailService } from './mail/service.js';
@@ -12,9 +11,10 @@ import { CalendarService, registerCalendarTools } from './calendar/tools.js';
 import { MapService } from './map/service.js';
 import { registerMapTools } from './map/tools.js';
 import { registerDepartureTool } from './combo/departure.js';
+import { registerCheckTool, runChecks, formatChecks } from './check.js';
 import { log } from './util.js';
 
-const pkg = createRequire(import.meta.url)('../package.json') as { version: string };
+const VERSION = (createRequire(import.meta.url)('../package.json') as { version: string }).version;
 
 export function createServer(cfg: Config) {
   const enabled: string[] = [];
@@ -24,14 +24,15 @@ export function createServer(cfg: Config) {
   if (cfg.search) enabled.push('장소 검색');
 
   const server = new McpServer(
-    { name: 'naver-mcp', version: pkg.version },
+    { name: 'naver-mcp', version: VERSION },
     {
       instructions: [
         '네이버 메일 · 달력 · 지도 도구다. 시각은 따로 말이 없으면 ' + cfg.timeZone + ' 기준이다.',
         cfg.mail && !cfg.mail.allowSend ? '메일은 보내지 못한다. 보낼 메일은 mail_create_draft로 임시보관함에 넣고 사용자에게 네이버 메일에서 보내라고 알린다.' : '',
         cfg.mail?.allowSend ? 'mail_send는 받는 사람 · 제목 · 내용을 사용자에게 보여 주고 확인받은 뒤에만 쓴다.' : '',
         cfg.calendar ? '일정을 고치거나 지우기 전에 calendar_get_event로 읽고 그 etag를 넘긴다.' : '',
-        !enabled.length ? '켜진 기능이 없다. README의 환경 변수를 설정해야 한다.' : '',
+        !enabled.length ? '켜진 기능이 없다. naver_mcp_check로 무엇을 설정해야 하는지 사용자에게 알린다.' : '',
+        '설정이 안 되거나 오류가 나면 naver_mcp_check로 점검한다.',
       ].filter(Boolean).join('\n'),
     },
   );
@@ -51,20 +52,39 @@ export function createServer(cfg: Config) {
   registerMapTools(server, map);
   if (cal && cfg.maps) registerDepartureTool(server, cal, map, cfg.timeZone, cfg.home);
 
-  // 열쇠가 하나도 없으면 도구도 없다. 빈 목록에 답할 수 있게만 해 둔다.
-  if (!enabled.length) {
-    server.server.registerCapabilities({ tools: {} });
-    server.server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: [] }));
-  }
+  // 연결 점검은 열쇠가 없어도 늘 나온다 (무엇을 설정해야 하는지 알려 주는 도구라서)
+  registerCheckTool(server, cfg);
 
   return { server, enabled };
 }
 
+const HELP = `naver-mcp ${VERSION}
+
+  naver-mcp           MCP 서버 실행 (stdio)
+  naver-mcp setup     설치 마법사 — 열쇠 입력 · 연결 점검 · Claude Code/데스크톱에 넣기
+  naver-mcp check     지금 환경 변수로 연결 점검
+  naver-mcp --version 판 번호`;
+
 async function main() {
+  const [cmd, ...rest] = process.argv.slice(2);
+  if (cmd === '--version' || cmd === '-v') { process.stdout.write(VERSION + '\n'); return; }
+  if (cmd === '--help' || cmd === '-h' || cmd === 'help') { process.stdout.write(HELP + '\n'); return; }
+  if (cmd === 'setup') {
+    const { runSetup } = await import('./setup.js');
+    process.exitCode = await runSetup(rest);
+    return;
+  }
+  if (cmd === 'check') {
+    const items = await runChecks(loadConfig());
+    process.stdout.write(formatChecks(items) + '\n');
+    process.exitCode = items.some((x) => x.status === 'fail') ? 1 : 0;
+    return;
+  }
+  if (cmd) { process.stderr.write(`알 수 없는 명령이야: ${cmd}\n\n${HELP}\n`); process.exitCode = 2; return; }
   const cfg = loadConfig();
   const { server, enabled } = createServer(cfg);
   await server.connect(new StdioServerTransport());
-  log(`v${pkg.version} 시작 — 켜진 기능: ${enabled.length ? enabled.join(' · ') : '없음 (README의 환경 변수를 확인해 줘)'}`);
+  log(`v${VERSION} 시작 — 켜진 기능: ${enabled.length ? enabled.join(' · ') : '없음 (naver_mcp_check로 확인해 줘)'}`);
 }
 
 main().catch((err) => {
