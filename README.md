@@ -5,7 +5,8 @@
 - 열쇠가 있는 기능만 켜집니다. 열쇠가 없는 기능의 도구는 목록에 나오지 않습니다.
 - 메일 **보내기**와 일정 **지우기**는 기본값이 꺼져 있습니다.
 - 네이버가 공식으로 여는 방식(IMAP · SMTP · CalDAV · 네이버 클라우드 Maps · NAVER API HUB)만 씁니다. 다른 회사 API는 쓰지 않습니다.
-- 받은 내용을 저장하거나 캐시하지 않고, 로그 · 오류문에 비밀번호 · 메일 내용 · 일정 제목을 남기지 않습니다.
+- 받은 내용을 저장하거나 캐시하지 않고, 로그 · 오류문에 비밀번호 · 메일 내용 · 일정 제목을 남기지 않습니다. 자세한 내용은 [PRIVACY.md](PRIVACY.md).
+- 네이버와 관계없는 비공식 프로젝트입니다.
 
 > English summary is at the bottom.
 
@@ -30,6 +31,7 @@
 | | `map_driving_route` | 자동차 거리 · 소요 시간 · 통행료 (경유지 15곳까지) |
 | | `place_search` | 가게 · 기관 이름으로 장소 찾기 |
 | | `map_route_links` | 네이버 지도 앱 길찾기 링크 (자동차 · 대중교통 · 도보) |
+| 점검 | `naver_mcp_check` | 연결 점검 — 켜진 기능 · 꺼진 기능 · 고칠 곳 (열쇠가 없어도 늘 나옴) |
 | 묶음 | `plan_departure` | **일정 → 이동 시간 → 출발 시각**: 일정 장소까지 자동차로 몇 분인지 구해 「몇 시에 나서야 하는지」와 길찾기 링크를 줌 |
 
 대중교통 · 도보 소요 시간은 네이버가 공개 API로 열지 않아 계산하지 않고, 네이버 지도 앱에서 바로 여는 링크만 줍니다.
@@ -44,11 +46,32 @@
 
 ## 설치
 
+### Claude 데스크톱 — 설치 파일로 (권장)
+
+1. [Releases](https://github.com/mrshinds/naver-mcp/releases)에서 `naver-mcp-<판>.mcpb`를 내려받습니다.
+2. 파일을 두 번 누르거나 Claude 데스크톱 창으로 끌어다 놓고 **설치**를 누릅니다.
+3. 설정 화면에서 쓰려는 기능의 칸만 채웁니다. 비밀번호 · Secret 칸은 Claude 데스크톱이 안전하게 보관합니다.
+4. 대화창에 「**연결 점검해 줘**」라고 하면 기능마다 실제로 붙어 보고, 안 되는 곳과 고칠 곳을 알려 줍니다.
+
+Node.js를 따로 설치하지 않아도 됩니다(Claude 데스크톱에 들어 있음).
+
+### 설치 마법사 — Claude Code · 다른 프로그램
+
 Node.js 20 이상이 필요합니다.
 
-### Claude 데스크톱
+```
+npx naver-mcp setup
+```
 
-`claude_desktop_config.json`에 넣습니다.
+열쇠를 차례로 묻고(비밀번호는 화면에 보이지 않음), 바로 연결 점검을 한 뒤 고른 곳에 설정을 넣습니다.
+
+- **Claude Code**: `claude mcp add`로 넣습니다.
+- **Claude 데스크톱**: 설정 파일(`claude_desktop_config.json`)에 넣고 기존 파일은 백업합니다. 열쇠가 파일에 그대로 적히므로 데스크톱에는 설치 파일을 권합니다.
+- **다른 프로그램**: 넣을 설정 JSON을 보여 줍니다.
+
+`npx naver-mcp check`는 지금 환경 변수로 연결 점검만 합니다.
+
+### 직접 설정
 
 ```json
 {
@@ -59,21 +82,11 @@ Node.js 20 이상이 필요합니다.
       "env": {
         "NAVER_ID": "네이버 아이디",
         "NAVER_APP_PASSWORD": "애플리케이션 비밀번호",
-        "NAVER_MAPS_CLIENT_ID": "",
-        "NAVER_MAPS_CLIENT_SECRET": "",
-        "NAVER_API_HUB_CLIENT_ID": "",
-        "NAVER_API_HUB_CLIENT_SECRET": "",
         "NAVER_MCP_HOME": "서울특별시 중구 세종대로 110"
       }
     }
   }
 }
-```
-
-### Claude Code
-
-```
-claude mcp add naver -e NAVER_ID=... -e NAVER_APP_PASSWORD=... -- npx -y naver-mcp
 ```
 
 ## 열쇠 만들기
@@ -114,6 +127,7 @@ claude mcp add naver -e NAVER_ID=... -e NAVER_APP_PASSWORD=... -- npx -y naver-m
 npm install
 npm test                 # 가짜 IMAP · SMTP · CalDAV · 지도 서버로 모든 도구 시험
 npm run test:mutations   # 보내기 허용 · If-Match · 음력 예외를 망가뜨린 사본을 시험이 잡는지
+npm run build:mcpb       # 설치 파일 release/naver-mcp-<판>.mcpb 만들기
 node test/inspector-check.mjs   # MCP Inspector로 도구 목록 · 호출 확인
 ```
 
@@ -135,4 +149,6 @@ MIT
 - Nothing is cached; passwords, mail bodies and event titles never go to logs or error messages.
 - Transit and walking times are not computed (no public Naver API); deep links into the Naver Map app are returned instead.
 
-Setup: Node.js 20+, then add `npx -y naver-mcp` to your MCP client with the environment variables above.
+Install: double-click `naver-mcp-<version>.mcpb` in Claude Desktop and fill in the settings form (secrets are stored by Claude Desktop), or run `npx naver-mcp setup` for an interactive wizard that tests the connection and writes the config for Claude Code, Claude Desktop or any MCP client. Ask "run the connection check" (`naver_mcp_check`) to see what is on, off, or broken.
+
+Unofficial project, not affiliated with NAVER.
