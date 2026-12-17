@@ -1,5 +1,5 @@
 // 도구 응답 · 오류 공통.
-// 오류문에는 비밀번호 · 메일 내용 · 일정 제목을 넣지 않는다. 바깥 서버의 응답 본문도 그대로 옮기지 않는다.
+// 오류문에는 비밀번호 · 메일 내용 · 일정 제목을 넣지 않는다. 바깥 서버의 응답 내용도 그대로 옮기지 않는다.
 
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 

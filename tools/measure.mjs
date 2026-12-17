@@ -1,4 +1,4 @@
-// 실측 도구 — 진짜 네이버에 붙여 읽기 위주로 확인한다. 내용(제목 · 본문 · 주소)은 화면에 내지 않고 모양만 낸다.
+// 실측 도구 — 진짜 네이버에 붙여 읽기 위주로 확인한다. 내용(제목 · 메일 내용 · 주소)은 화면에 내지 않고 모양만 낸다.
 //   1) .env.example을 .env로 복사해 열쇠를 채운다
 //   2) npm run build && node tools/measure.mjs
 // 쓰는 일: 메일 초안 1통(자기 주소로, 임시보관함)만 만든다. 달력 쓰기 · 메일 보내기는 하지 않는다.
@@ -81,7 +81,7 @@ if (tools.includes('mail_search')) {
   step('메일 찾기(한글 검색어)', k.isError ? { ok: false, note: k.text.slice(0, 120) } : { ok: true, note: `${k.data.total}통` });
   if (!s.isError && s.data.messages[0]) {
     const r = await call('mail_read', { uid: s.data.messages[0].uid, maxChars: 500 });
-    step('메일 읽기', r.isError ? { ok: false, note: r.text.slice(0, 120) } : { ok: true, note: `제목 ${r.data.subject.length}자 · 본문 ${r.data.text.length}자 · 첨부 ${r.data.attachments.length}개 · 깨진 글자(�) ${/\uFFFD/.test(r.data.subject + r.data.text) ? '있음' : '없음'}` });
+    step('메일 읽기', r.isError ? { ok: false, note: r.text.slice(0, 120) } : { ok: true, note: `제목 ${r.data.subject.length}자 · 내용 ${r.data.text.length}자 · 첨부 ${r.data.attachments.length}개 · 깨진 글자(�) ${/\uFFFD/.test(r.data.subject + r.data.text) ? '있음' : '없음'}` });
   }
   const me = env.NAVER_ID.includes('@') ? env.NAVER_ID : `${env.NAVER_ID}@naver.com`;
   const d = await call('mail_create_draft', { to: [me], subject: '[naver-mcp 실측] 초안 — 지워도 됨', text: 'naver-mcp 실측으로 만든 초안이야. 보내지 않았어.' });

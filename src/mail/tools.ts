@@ -15,7 +15,7 @@ const messageShape = {
   cc: z.array(z.string()).optional(),
   bcc: z.array(z.string()).optional(),
   subject: z.string().optional().describe('제목 (답장이면 비워도 됨)'),
-  text: z.string().describe('본문 (일반 텍스트)'),
+  text: z.string().describe('메일 내용 (일반 텍스트)'),
   replyTo: z.object({ folder: z.string(), uid: z.number().int().positive() }).optional().describe('답장할 메일'),
 };
 
@@ -32,7 +32,7 @@ export function registerMailTools(server: McpServer, mail: MailService, download
     description: '편지함에서 메일을 찾아 최신순으로 돌려준다. 조건을 비우면 최근 메일. 날짜는 YYYY-MM-DD.',
     inputSchema: {
       folder,
-      query: z.string().optional().describe('제목 · 보낸 사람 · 본문 어디든 들어간 말'),
+      query: z.string().optional().describe('제목 · 보낸 사람 · 내용 어디든 들어간 말'),
       from: z.string().optional(),
       to: z.string().optional(),
       subject: z.string().optional(),
@@ -46,8 +46,8 @@ export function registerMailTools(server: McpServer, mail: MailService, download
 
   server.registerTool('mail_read', {
     title: '메일 읽기',
-    description: '메일 한 통의 머리글 · 본문 · 첨부 목록을 돌려준다. 읽어도 「읽음」 표시는 바뀌지 않는다.',
-    inputSchema: { folder, uid, maxChars: z.number().int().min(200).max(100000).optional().describe('본문 최대 글자 수 (기본 20000)') },
+    description: '메일 한 통의 머리글 · 내용 · 첨부 목록을 돌려준다. 읽어도 「읽음」 표시는 바뀌지 않는다.',
+    inputSchema: { folder, uid, maxChars: z.number().int().min(200).max(100000).optional().describe('내용 최대 글자 수 (기본 20000)') },
     annotations: { readOnlyHint: true, openWorldHint: true },
   }, async (a) => run(async () => ok(await mail.read(a.folder ?? 'INBOX', a.uid, a.maxChars ?? 20000))));
 
@@ -93,7 +93,7 @@ export function registerMailTools(server: McpServer, mail: MailService, download
   if (mail.allowSend) {
     server.registerTool('mail_send', {
       title: '메일 보내기',
-      description: '메일을 바로 보낸다(되돌릴 수 없음). 보내기 전에 받는 사람 · 제목 · 본문을 사용자에게 보여 주고 확인을 받아야 한다. 확실하지 않으면 mail_create_draft를 쓴다.',
+      description: '메일을 바로 보낸다(되돌릴 수 없음). 보내기 전에 받는 사람 · 제목 · 내용을 사용자에게 보여 주고 확인을 받아야 한다. 확실하지 않으면 mail_create_draft를 쓴다.',
       inputSchema: messageShape,
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     }, async (a) => run(async () => ok(await mail.send(a))));

@@ -29,7 +29,7 @@ export function createServer(cfg: Config) {
       instructions: [
         '네이버 메일 · 달력 · 지도 도구다. 시각은 따로 말이 없으면 ' + cfg.timeZone + ' 기준이다.',
         cfg.mail && !cfg.mail.allowSend ? '메일은 보내지 못한다. 보낼 메일은 mail_create_draft로 임시보관함에 넣고 사용자에게 네이버 메일에서 보내라고 알린다.' : '',
-        cfg.mail?.allowSend ? 'mail_send는 받는 사람 · 제목 · 본문을 사용자에게 보여 주고 확인받은 뒤에만 쓴다.' : '',
+        cfg.mail?.allowSend ? 'mail_send는 받는 사람 · 제목 · 내용을 사용자에게 보여 주고 확인받은 뒤에만 쓴다.' : '',
         cfg.calendar ? '일정을 고치거나 지우기 전에 calendar_get_event로 읽고 그 etag를 넘긴다.' : '',
         !enabled.length ? '켜진 기능이 없다. README의 환경 변수를 설정해야 한다.' : '',
       ].filter(Boolean).join('\n'),
