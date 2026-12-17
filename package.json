@@ -12,6 +12,7 @@
     "dist",
     "README.md",
     "LICENSE",
+    "PRIVACY.md",
     "server.json"
   ],
   "engines": {
@@ -19,9 +20,10 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "npm run build && node --test --test-concurrency=1 test/*.test.mjs",
+    "test": "npm run build && npm run build:mcpb && node --test --test-concurrency=1 test/*.test.mjs",
     "test:mutations": "node test/mutations.mjs",
-    "prepack": "npm run build"
+    "prepack": "npm run build",
+    "build:mcpb": "node scripts/build-mcpb.mjs"
   },
   "keywords": [
     "mcp",
@@ -52,6 +54,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@anthropic-ai/mcpb": "^2.1.2",
     "@types/mailparser": "^3.9.0",
     "@types/node": "^26.6.12",
     "@types/nodemailer": "^8.0.2",

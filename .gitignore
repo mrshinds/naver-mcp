@@ -6,3 +6,5 @@ dist/
 *.tgz
 measure-out/
 !.env.example
+build/
+release/

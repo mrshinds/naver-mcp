@@ -1,0 +1,222 @@
+{
+  "manifest_version": "0.3",
+  "name": "naver-mcp",
+  "display_name": "네이버 메일 · 달력 · 지도 (naver-mcp)",
+  "version": "0.0.0",
+  "description": "네이버 메일 · 달력 · 지도를 한곳에서 — 일정 장소까지 몇 시에 나가야 하는지도 알려 줘요",
+  "long_description": "네이버 메일을 찾아 읽고 초안을 만들고, 네이버 캘린더 일정을 보고 만들고 고치고, 네이버 지도로 주소 · 장소 · 자동차 길을 찾습니다. 「내일 회의 몇 시에 나가야 해?」처럼 일정과 지도를 묶어 출발 시각도 알려 줍니다.\n\n- 쓰려는 기능의 열쇠만 넣으면 그 기능만 켜집니다.\n- 메일 보내기와 일정 지우기는 기본값이 꺼져 있습니다.\n- 설치한 뒤 「연결 점검해 줘」라고 하면 설정이 맞는지 기능마다 확인합니다.\n\n네이버와 관계없는 비공식 프로젝트입니다.",
+  "author": {
+    "name": "mrshinds",
+    "url": "https://github.com/mrshinds"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mrshinds/naver-mcp"
+  },
+  "homepage": "https://github.com/mrshinds/naver-mcp",
+  "documentation": "https://github.com/mrshinds/naver-mcp#readme",
+  "support": "https://github.com/mrshinds/naver-mcp/issues",
+  "icon": "icon.png",
+  "license": "MIT",
+  "keywords": [
+    "naver",
+    "네이버",
+    "mail",
+    "calendar",
+    "maps",
+    "caldav",
+    "imap",
+    "korea"
+  ],
+  "privacy_policies": [
+    "https://github.com/mrshinds/naver-mcp/blob/main/PRIVACY.md"
+  ],
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/server/index.js"
+      ],
+      "env": {
+        "NAVER_ID": "${user_config.naver_id}",
+        "NAVER_APP_PASSWORD": "${user_config.naver_app_password}",
+        "NAVER_MAPS_CLIENT_ID": "${user_config.maps_client_id}",
+        "NAVER_MAPS_CLIENT_SECRET": "${user_config.maps_client_secret}",
+        "NAVER_API_HUB_CLIENT_ID": "${user_config.hub_client_id}",
+        "NAVER_API_HUB_CLIENT_SECRET": "${user_config.hub_client_secret}",
+        "NAVER_MCP_HOME": "${user_config.home}",
+        "NAVER_MCP_ALLOW_SEND": "${user_config.allow_send}",
+        "NAVER_MCP_ALLOW_DELETE": "${user_config.allow_delete}",
+        "NAVER_MCP_DOWNLOAD_DIR": "${user_config.download_dir}"
+      }
+    }
+  },
+  "user_config": {
+    "naver_id": {
+      "type": "string",
+      "title": "네이버 아이디",
+      "description": "메일 · 달력에 씁니다. @naver.com은 빼고 넣어도 됩니다.",
+      "required": false,
+      "default": ""
+    },
+    "naver_app_password": {
+      "type": "string",
+      "title": "네이버 애플리케이션 비밀번호",
+      "description": "평소 로그인 비밀번호가 아닙니다. 네이버 → 내정보 → 보안설정 → 2단계 인증 → 애플리케이션 비밀번호 관리에서 만듭니다. 메일은 네이버 메일 환경설정에서 IMAP/SMTP 사용도 켜 주세요.",
+      "sensitive": true,
+      "required": false,
+      "default": ""
+    },
+    "maps_client_id": {
+      "type": "string",
+      "title": "지도: Maps Client ID",
+      "description": "주소 ↔ 좌표 · 자동차 길에 씁니다. 네이버 클라우드 콘솔 → Maps → Application에서 만듭니다.",
+      "required": false,
+      "default": ""
+    },
+    "maps_client_secret": {
+      "type": "string",
+      "title": "지도: Maps Client Secret",
+      "sensitive": true,
+      "required": false,
+      "default": "",
+      "description": "Maps Client ID와 같은 Application의 Secret입니다."
+    },
+    "hub_client_id": {
+      "type": "string",
+      "title": "장소 검색: API HUB Client ID",
+      "description": "가게 · 건물 이름으로 장소를 찾을 때 씁니다. 네이버 클라우드 콘솔 → NAVER API HUB → Application에서 만듭니다.",
+      "required": false,
+      "default": ""
+    },
+    "hub_client_secret": {
+      "type": "string",
+      "title": "장소 검색: API HUB Client Secret",
+      "sensitive": true,
+      "required": false,
+      "default": "",
+      "description": "API HUB Client ID와 같은 Application의 Secret입니다."
+    },
+    "home": {
+      "type": "string",
+      "title": "출발지(집) 주소",
+      "description": "「몇 시에 나가야 해?」라고 물을 때 기본 출발지입니다. 비워 두면 물을 때마다 출발지를 말하면 됩니다.",
+      "required": false,
+      "default": ""
+    },
+    "allow_send": {
+      "type": "boolean",
+      "title": "메일 바로 보내기 허용",
+      "description": "끄면(기본값) 보낼 메일을 임시보관함에 초안으로만 넣습니다. 켜도 보낼 때마다 확인을 받습니다.",
+      "required": false,
+      "default": false
+    },
+    "allow_delete": {
+      "type": "boolean",
+      "title": "일정 지우기 허용",
+      "description": "끄면(기본값) 일정을 지우는 기능이 나오지 않습니다.",
+      "required": false,
+      "default": false
+    },
+    "download_dir": {
+      "type": "directory",
+      "title": "첨부 저장 폴더",
+      "description": "정해 두면 메일 첨부를 이 폴더에 저장합니다. 비워 두면 5MB까지 대화로 바로 받습니다.",
+      "required": false
+    }
+  },
+  "tools": [
+    {
+      "name": "naver_mcp_check",
+      "description": "연결 점검 — 켜진 기능 · 고칠 곳"
+    },
+    {
+      "name": "mail_search",
+      "description": "메일 찾기"
+    },
+    {
+      "name": "mail_read",
+      "description": "메일 읽기"
+    },
+    {
+      "name": "mail_thread",
+      "description": "대화 묶음 보기"
+    },
+    {
+      "name": "mail_list_folders",
+      "description": "편지함 목록"
+    },
+    {
+      "name": "mail_get_attachment",
+      "description": "첨부 받기"
+    },
+    {
+      "name": "mail_create_draft",
+      "description": "초안 만들기(보내지 않음)"
+    },
+    {
+      "name": "mail_send",
+      "description": "메일 보내기(허용했을 때만)"
+    },
+    {
+      "name": "calendar_list",
+      "description": "캘린더 목록"
+    },
+    {
+      "name": "calendar_events",
+      "description": "기간별 일정(반복 · 음력 펼침)"
+    },
+    {
+      "name": "calendar_get_event",
+      "description": "일정 하나"
+    },
+    {
+      "name": "calendar_create_event",
+      "description": "일정 만들기"
+    },
+    {
+      "name": "calendar_update_event",
+      "description": "일정 고치기"
+    },
+    {
+      "name": "calendar_delete_event",
+      "description": "일정 지우기(허용했을 때만)"
+    },
+    {
+      "name": "map_geocode",
+      "description": "주소 → 좌표"
+    },
+    {
+      "name": "map_reverse_geocode",
+      "description": "좌표 → 주소"
+    },
+    {
+      "name": "map_driving_route",
+      "description": "자동차 길 · 소요 시간"
+    },
+    {
+      "name": "place_search",
+      "description": "장소 이름 검색"
+    },
+    {
+      "name": "map_route_links",
+      "description": "네이버 지도 길찾기 링크"
+    },
+    {
+      "name": "plan_departure",
+      "description": "일정 → 출발 시각"
+    }
+  ],
+  "tools_generated": true,
+  "compatibility": {
+    "platforms": [
+      "win32",
+      "darwin"
+    ],
+    "runtimes": {
+      "node": ">=20.0.0"
+    }
+  }
+}

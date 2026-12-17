@@ -31,12 +31,20 @@ const MUTANTS = [
     to: 'const ex = undefined as any;',
     test: 'test/calendar.test.mjs',
   },
+  {
+    name: '4. 설치 파일의 빈 설정 칸 처리를 지운 사본',
+    file: 'src/config.ts',
+    from: "return s && !UNFILLED.test(s) ? s : null;",
+    to: 'return s ? s : null;',
+    pre: ['scripts/build-mcpb.mjs'],
+    test: 'test/mcpb.test.mjs',
+  },
 ];
 
 let bad = 0;
 for (const m of MUTANTS) {
   const dir = mkdtempSync(path.join(tmpdir(), 'naver-mcp-mutant-'));
-  cpSync(ROOT, dir, { recursive: true, filter: (src) => !/[\\/](node_modules|dist|\.git)([\\/]|$)/.test(path.relative(ROOT, src) ? '/' + path.relative(ROOT, src) : '') });
+  cpSync(ROOT, dir, { recursive: true, filter: (src) => !/[\\/](node_modules|dist|build|release|\.git)([\\/]|$)/.test(path.relative(ROOT, src) ? '/' + path.relative(ROOT, src) : '') });
   symlinkSync(path.join(ROOT, 'node_modules'), path.join(dir, 'node_modules'), 'junction');
   const patch = (f, a, b) => {
     const p = path.join(dir, f);
@@ -48,6 +56,10 @@ for (const m of MUTANTS) {
   if (m.alsoFile) patch(m.alsoFile, m.alsoFrom, m.alsoTo);
   const build = spawnSync('npx', ['tsc', '-p', 'tsconfig.json'], { cwd: dir, encoding: 'utf8' });
   if (build.status !== 0) { console.log(`?? ${m.name}: 빌드 실패 — 변이가 잘못됨\n${build.stdout}`); bad++; rmSync(dir, { recursive: true, force: true }); continue; }
+  if (m.pre) {
+    const pre = spawnSync(process.execPath, m.pre, { cwd: dir, encoding: 'utf8', timeout: 300000 });
+    if (pre.status !== 0) { console.log(`?? ${m.name}: 준비 실패\n${pre.stdout}${pre.stderr}`); bad++; rmSync(dir, { recursive: true, force: true }); continue; }
+  }
   const t = spawnSync(process.execPath, ['--test', '--test-concurrency=1', m.test], { cwd: dir, encoding: 'utf8', timeout: 300000 });
   const failed = (t.stdout.match(/^# fail (\d+)/m) || [])[1];
   const caught = t.status !== 0 && Number(failed) > 0;
@@ -55,5 +67,5 @@ for (const m of MUTANTS) {
   if (!caught) bad++;
   rmSync(dir, { recursive: true, force: true });
 }
-console.log(bad ? `변이 ${bad}개를 놓침` : '변이 3개 모두 잡힘');
+console.log(bad ? `변이 ${bad}개를 놓침` : `변이 ${MUTANTS.length}개 모두 잡힘`);
 process.exit(bad ? 1 : 0);
