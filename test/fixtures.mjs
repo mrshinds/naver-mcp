@@ -16,7 +16,7 @@ export const CAL_ITEMS = {
   'allday.ics': ics(['BEGIN:VEVENT', 'UID:allday-1', 'DTSTAMP:20261201T000000Z', 'DTSTART;VALUE=DATE:20261224', 'DTEND;VALUE=DATE:20261226', 'SUMMARY:가상 휴가', 'LOCATION:가상시 테스트로 1', 'END:VEVENT']),
   'noloc.ics': ics([...TZ, 'BEGIN:VEVENT', 'UID:noloc-1', 'DTSTAMP:20261201T000000Z', 'DTSTART;TZID=Asia/Seoul:20261221T140000', 'DTEND;TZID=Asia/Seoul:20261221T150000', 'SUMMARY:장소 없는 일정', 'END:VEVENT']),
   'unknown.ics': ics([...TZ, 'BEGIN:VEVENT', 'UID:unknown-1', 'DTSTAMP:20261201T000000Z', 'DTSTART;TZID=Asia/Seoul:20261222T140000', 'DTEND;TZID=Asia/Seoul:20261222T150000', 'SUMMARY:모르는 장소', 'LOCATION:어디인지 모를 곳', 'END:VEVENT']),
-  'cafe.ics': ics([...TZ, 'BEGIN:VEVENT', 'UID:cafe-1', 'DTSTAMP:20261201T000000Z', 'DTSTART;TZID=Asia/Seoul:20261223T190000', 'DTEND;TZID=Asia/Seoul:20261223T200000', 'SUMMARY:가상 약속', 'LOCATION:모의 카페 본점', 'END:VEVENT']),
+  'cafe.ics': ics([...TZ, 'BEGIN:VEVENT', 'UID:cafe-1', 'DTSTAMP:20261201T000000Z', 'DTSTART;TZID=Asia/Seoul:20261223T190000', 'DTEND;TZID=Asia/Seoul:20261223T200000', 'SUMMARY:가상 약속', 'LOCATION:모의 카페 본점', 'DESCRIPTION:첫 줄<br>둘째 줄<br><br>셋째 &amp; 줄', 'END:VEVENT']),
 };
 
 export const calendars = () => [

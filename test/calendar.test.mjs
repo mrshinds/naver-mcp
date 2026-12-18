@@ -34,6 +34,7 @@ test('기간별 일정 · 주소만 주는 응답을 multiget으로 다시 받�
     assert.equal(meeting.start, '2026-12-20T10:00:00+09:00');
     assert.equal(meeting.end, '2026-12-20T11:00:00+09:00');
     assert.equal(meeting.eventId, 'cal-personal/single.ics');
+    assert.equal(r.data.events.find((e) => e.title === '가상 약속').description, '첫 줄\n둘째 줄\n\n셋째 & 줄', '구글식 <br> 메모는 줄바꿈으로');
     const vac = r.data.events.find((e) => e.title === '가상 휴가');
     assert.equal(vac.allDay, true);
     assert.equal(vac.start, '2026-12-24');

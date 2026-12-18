@@ -196,6 +196,10 @@ const addDays = (iso: string, n: number) => {
   return `${x.getUTCFullYear()}-${pad(x.getUTCMonth() + 1)}-${pad(x.getUTCDate())}`;
 };
 
+const htmlToText = (s: string) => (/<(br|p|div|\/p|\/div|b|\/b|a\s)[^>]*>/i.test(s)
+  ? s.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div)>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\n{3,}/g, '\n\n').trim()
+  : s);
+
 export interface EventView {
   title: string;
   start: string;
@@ -240,7 +244,8 @@ export function viewOf(inst: Instance, master: any, tz: string): EventView {
     startMs,
     endMs,
     location: text('location'),
-    description: text('description'),
+    // 구글 캘린더에서 넘어온 메모는 <br> 같은 HTML이 섞여 있어 줄바꿈 글자로 바꾼다
+    description: htmlToText(text('description')),
     status: text('status') || null,
   };
 }

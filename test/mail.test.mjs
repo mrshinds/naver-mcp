@@ -95,6 +95,15 @@ test('대화 묶음 · 보낸메일함 포함 · 제목만 같은 메일은 빠�
   } finally { await s.close(); }
 });
 
+test('대화 묶음 · 보낸메일함에서 시작해도 받은 메일까지 묶음', async () => {
+  const s = await connect(env());
+  try {
+    const r = await s.call('mail_thread', { folder: '보낸메일함', uid: 1 });
+    assert.equal(r.isError, false, r.text);
+    assert.deepEqual(r.data.messages.map((m) => `${m.folder}:${m.uid}`), ['INBOX:1', '보낸메일함:1', 'INBOX:3']);
+  } finally { await s.close(); }
+});
+
 test('첨부 받기', async () => {
   const s = await connect(env());
   try {

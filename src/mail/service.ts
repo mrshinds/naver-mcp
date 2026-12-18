@@ -132,10 +132,17 @@ export class MailService {
         if (o.since) q.since = o.since;
         if (o.before) q.before = o.before;
         if (o.unread) q.seen = false;
-        if (o.query) q.or = [{ subject: o.query }, { from: o.query }, { body: o.query }];
-        if (!Object.keys(q).length) q.all = true;
-        const found = await c.search(q, { uid: true });
-        const uids = (Array.isArray(found) ? found : []).sort((a, b) => b - a);
+        if (!Object.keys(q).length && !o.query) q.all = true;
+        // 네이버 IMAP은 OR 검색에 결과를 주지 않아(2026-12-18 실측) 제목 · 보낸 사람 · 내용을 따로 찾아 합친다
+        const found = new Set<number>();
+        const variants: SearchObject[] = o.query
+          ? [{ ...q, subject: o.query }, { ...q, from: o.query }, { ...q, body: o.query }]
+          : [q];
+        for (const v of variants) {
+          const r = await c.search(v, { uid: true });
+          (Array.isArray(r) ? r : []).forEach((u) => found.add(u));
+        }
+        const uids = [...found].sort((a, b) => b - a);
         const pick = uids.slice(0, o.limit);
         const out: Record<string, unknown>[] = [];
         if (pick.length) {
@@ -204,9 +211,9 @@ export class MailService {
     return this.withClient(async (c) => {
       const p = await this.parsed(c, folder, uid);
       const subj = baseSubject(p.subject || '');
-      const folders = [folder];
+      // 받은편지함 · 보낸메일함 · 지금 편지함을 모두 본다 (보낸 메일에서 시작해도 받은 답장이 보이게)
       const sent = await this.special(c, '\\Sent', null);
-      if (sent && sent !== folder) folders.push(sent);
+      const folders = [...new Set([folder, 'INBOX', ...(sent ? [sent] : [])])];
 
       type Node = { folder: string; uid: number; id: string | null; refs: string[]; date: string | null; from: string[]; subject: string };
       const nodes: Node[] = [];

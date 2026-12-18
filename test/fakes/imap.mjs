@@ -169,7 +169,8 @@ export async function startImap({ user, password, mailboxes }) {
         case 'UID': return inSet(arg(), msg.uid, box.uidNext - 1);
         case 'HEADER': { const f = arg().toLowerCase(); const v = arg().toLowerCase(); return String(msg.headers.get(f) || '').toLowerCase().includes(v); }
         case 'NOT': return !one();
-        case 'OR': { const a = one(); const b = one(); return a || b; }
+        // 네이버 IMAP처럼 OR 검색에는 결과를 주지 않는다 (2026-12-18 실측)
+        case 'OR': { one(); one(); return false; }
         case 'CHARSET': i++; return true;
         default: return true;
       }
