@@ -8,7 +8,7 @@
 - 받은 내용을 저장하거나 캐시하지 않고, 로그 · 오류문에 비밀번호 · 메일 내용 · 일정 제목을 남기지 않습니다. 자세한 내용은 [PRIVACY.md](PRIVACY.md).
 - 네이버와 관계없는 비공식 프로젝트입니다.
 
-> English summary is at the bottom.
+> **English**: a local MCP server for Naver Mail (IMAP/SMTP), Naver Calendar (CalDAV) and Naver Maps. Install the `.mcpb` from [Releases](https://github.com/mrshinds/naver-mcp/releases) in Claude Desktop, or run `npx naver-mcp setup`. Sending mail and deleting events are off by default; keys stay on your machine. Full summary at the bottom.
 
 ## 할 수 있는 일
 
@@ -17,7 +17,7 @@
 | 메일 | `mail_list_folders` | 편지함 목록 · 메일 수 · 안 읽은 수 |
 | | `mail_search` | 제목 · 보낸 사람 · 내용 · 날짜 · 안 읽음으로 찾기 |
 | | `mail_read` | 메일 한 통 읽기 (읽음 표시는 바뀌지 않음) |
-| | `mail_thread` | 답장 · 전달로 이어진 대화를 받은편지함 · 보낸메일함에서 모아 보기 |
+| | `mail_thread` | 답장 · 전달로 이어진 대화를 모든 편지함에서 모아 보기 (스팸 · 지운 편지함은 고를 때만) |
 | | `mail_get_attachment` | 첨부 받기 |
 | | `mail_create_draft` | 임시보관함에 초안 저장 (보내지 않음) |
 | | `mail_send` | 보내기 — `NAVER_MCP_ALLOW_SEND=true`일 때만 나옴 |
@@ -119,7 +119,12 @@ npx naver-mcp setup
 - **종일 일정**: `end`는 마지막 날(포함)입니다.
 - **출발 시각**: 일정 시작 − 자동차 소요 시간 − 여유 시간(기본 10분). 소요 시간은 조회 시점의 교통 상황 기준입니다. 장소가 비었거나 좌표를 못 찾으면 추측하지 않고 「장소를 찾지 못했어」로 답합니다.
 - **한글 인코딩**: `EUC-KR` · `ks_c_5601-1987`로 온 옛 메일도 제목 · 내용이 깨지지 않습니다.
-- **웹 길찾기 링크**: 네이버 공식 안내에는 앱 링크(`nmap://`)만 있어서, 웹 링크는 네이버 지도 웹 주소 형식을 씁니다. 이 형식은 네이버가 바꿀 수 있습니다.
+- **보낸 메일 번호**: `mail_send`가 돌려주는 `messageId`는 실제로 보낸 메일의 Message-ID와 같습니다. 네이버는 보낸 메일을 보낸메일함에 저절로 남깁니다.
+- **편지함 1000통**: 네이버 IMAP은 편지함마다 최근 1000통까지만 보여 주는 것으로 보입니다(실측: 받은편지함이 늘 정확히 1000통). 그보다 오래된 메일은 찾을 수 없어서 네이버 메일 웹에서 찾아야 합니다. `mail_list_folders`가 이럴 때 안내를 붙입니다.
+- **분류 규칙**: 네이버 메일의 분류 규칙으로 다른 편지함에 들어간 메일은 `mail_search`에서 그 편지함을 골라야 보입니다. `mail_thread`는 모든 편지함을 찾습니다.
+- **길찾기 링크 이름**: 링크에는 일정 원문 대신 찾아낸 장소 이름이나 도로명 주소를 씁니다. 원문은 결과의 `input`에 남습니다.
+- **앱 링크 경유지**: 네이버 지도 앱 링크는 경유지를 5곳까지 받습니다. 6곳 이상이면 앞 5곳만 넣고 안내를 붙입니다. 소요 시간(`map_driving_route`)은 15곳까지 계산합니다.
+- **웹 길찾기 링크**: 네이버 공식 안내에는 앱 링크(`nmap://`)만 있어서, 웹 링크는 네이버 지도 웹 주소 형식을 씁니다. 공식 형식이 아니라 네이버가 바꿀 수 있고, 아직 실제로 열어 확인하지 못했습니다. 앱 링크를 먼저 쓰세요.
 
 ## 개발
 
@@ -147,8 +152,9 @@ MIT
 - `mail_send` and `calendar_delete_event` are off by default (`NAVER_MCP_ALLOW_SEND`, `NAVER_MCP_ALLOW_DELETE`).
 - Calendar updates and deletes use `If-Match`, so changes made elsewhere are never overwritten. Recurring events, including lunar-calendar anniversaries stored as moved exceptions, are expanded per date.
 - Nothing is cached; passwords, mail bodies and event titles never go to logs or error messages.
+- Naver IMAP appears to expose only the latest 1,000 messages per folder; older mail must be searched on the web.
 - Transit and walking times are not computed (no public Naver API); deep links into the Naver Map app are returned instead.
 
-Install: double-click `naver-mcp-<version>.mcpb` in Claude Desktop and fill in the settings form (secrets are stored by Claude Desktop), or run `npx naver-mcp setup` for an interactive wizard that tests the connection and writes the config for Claude Code, Claude Desktop or any MCP client. Ask "run the connection check" (`naver_mcp_check`) to see what is on, off, or broken.
+Install: download `naver-mcp-<version>.mcpb` from [Releases](https://github.com/mrshinds/naver-mcp/releases) and double-click it in Claude Desktop and fill in the settings form (secrets are stored by Claude Desktop), or run `npx naver-mcp setup` for an interactive wizard that tests the connection and writes the config for Claude Code, Claude Desktop or any MCP client. Ask "run the connection check" (`naver_mcp_check`) to see what is on, off, or broken.
 
 Unofficial project, not affiliated with NAVER.

@@ -140,7 +140,7 @@
     },
     {
       "name": "mail_thread",
-      "description": "대화 묶음 보기"
+      "description": "대화 묶음 보기 (모든 편지함)"
     },
     {
       "name": "mail_list_folders",

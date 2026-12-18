@@ -39,6 +39,20 @@ const MUTANTS = [
     pre: ['scripts/build-mcpb.mjs'],
     test: 'test/mcpb.test.mjs',
   },
+  {
+    name: '5. 보내기가 서버 응답의 Message-ID를 돌려주는 사본',
+    file: 'src/mail/service.ts',
+    from: 'return { sent: true, messageId, accepted:',
+    to: 'return { sent: true, messageId: info.messageId || null, accepted:',
+    test: 'test/mail.test.mjs',
+  },
+  {
+    name: '6. 대화 묶음이 다시 세 편지함만 찾는 사본',
+    file: 'src/mail/service.ts',
+    from: "const folders = [...new Set([folder, ...pickable.filter((f) => !skip(f)).map((f) => f.path)])];",
+    to: "const sentBox = await this.special(c, '\\\\Sent', null); const folders = [...new Set([folder, 'INBOX', ...(sentBox ? [sentBox] : [])])]; void skip;",
+    test: 'test/mail.test.mjs',
+  },
 ];
 
 let bad = 0;

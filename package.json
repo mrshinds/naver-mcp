@@ -1,6 +1,6 @@
 {
   "name": "naver-mcp",
-  "version": "0.1.4",
+  "version": "0.2.0",
   "description": "네이버 메일 · 달력 · 지도를 하나로 묶은 MCP 서버 (Naver Mail, Calendar and Maps in one MCP server)",
   "mcpName": "io.github.mrshinds/naver-mcp",
   "type": "module",
@@ -13,6 +13,7 @@
     "README.md",
     "LICENSE",
     "PRIVACY.md",
+    "CHANGELOG.md",
     "server.json"
   ],
   "engines": {
@@ -34,7 +35,10 @@
     "naver-maps",
     "caldav",
     "imap",
-    "claude"
+    "claude",
+    "korean",
+    "naver-map",
+    "mcp-server"
   ],
   "license": "MIT",
   "repository": {
@@ -62,5 +66,9 @@
     "iconv-lite": "^0.7.3",
     "smtp-server": "^3.22.0",
     "typescript": "^7.1.2"
-  }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "author": "mrshinds"
 }

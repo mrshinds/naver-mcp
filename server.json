@@ -7,25 +7,83 @@
     "url": "https://github.com/mrshinds/naver-mcp",
     "source": "github"
   },
-  "version": "0.1.4",
+  "version": "0.2.0",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "naver-mcp",
-      "version": "0.1.4",
-      "transport": { "type": "stdio" },
+      "version": "0.2.0",
+      "transport": {
+        "type": "stdio"
+      },
       "environmentVariables": [
-        { "name": "NAVER_ID", "description": "Naver ID (turns on Mail and Calendar)", "isRequired": false, "isSecret": false },
-        { "name": "NAVER_APP_PASSWORD", "description": "Naver application password (2-step verification)", "isRequired": false, "isSecret": true },
-        { "name": "NAVER_MAPS_CLIENT_ID", "description": "NAVER Cloud Maps client ID (turns on Maps)", "isRequired": false, "isSecret": false },
-        { "name": "NAVER_MAPS_CLIENT_SECRET", "description": "NAVER Cloud Maps client secret", "isRequired": false, "isSecret": true },
-        { "name": "NAVER_API_HUB_CLIENT_ID", "description": "NAVER API HUB client ID (turns on place search)", "isRequired": false, "isSecret": false },
-        { "name": "NAVER_API_HUB_CLIENT_SECRET", "description": "NAVER API HUB client secret", "isRequired": false, "isSecret": true },
-        { "name": "NAVER_MCP_HOME", "description": "Default origin for plan_departure (address or lat,lng)", "isRequired": false, "isSecret": false },
-        { "name": "NAVER_MCP_ALLOW_SEND", "description": "Set true to expose mail_send (off by default)", "isRequired": false, "isSecret": false, "default": "false" },
-        { "name": "NAVER_MCP_ALLOW_DELETE", "description": "Set true to expose calendar_delete_event (off by default)", "isRequired": false, "isSecret": false, "default": "false" }
+        {
+          "name": "NAVER_ID",
+          "description": "Naver ID (turns on Mail and Calendar)",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "NAVER_APP_PASSWORD",
+          "description": "Naver application password (2-step verification)",
+          "isRequired": false,
+          "isSecret": true
+        },
+        {
+          "name": "NAVER_MAPS_CLIENT_ID",
+          "description": "NAVER Cloud Maps client ID (turns on Maps)",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "NAVER_MAPS_CLIENT_SECRET",
+          "description": "NAVER Cloud Maps client secret",
+          "isRequired": false,
+          "isSecret": true
+        },
+        {
+          "name": "NAVER_API_HUB_CLIENT_ID",
+          "description": "NAVER API HUB client ID (turns on place search)",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "NAVER_API_HUB_CLIENT_SECRET",
+          "description": "NAVER API HUB client secret",
+          "isRequired": false,
+          "isSecret": true
+        },
+        {
+          "name": "NAVER_MCP_HOME",
+          "description": "Default origin for plan_departure (address or lat,lng)",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "NAVER_MCP_ALLOW_SEND",
+          "description": "Set true to expose mail_send (off by default)",
+          "isRequired": false,
+          "isSecret": false,
+          "default": "false"
+        },
+        {
+          "name": "NAVER_MCP_ALLOW_DELETE",
+          "description": "Set true to expose calendar_delete_event (off by default)",
+          "isRequired": false,
+          "isSecret": false,
+          "default": "false"
+        }
       ]
+    },
+    {
+      "registryType": "mcpb",
+      "identifier": "https://github.com/mrshinds/naver-mcp/releases/download/v0.2.0/naver-mcp-0.2.0.mcpb",
+      "version": "0.2.0",
+      "fileSha256": "24adf34f10d79a765b54dffe8868a4899d66d92cac1c8a30126ab7283eb38e31",
+      "transport": {
+        "type": "stdio"
+      }
     }
   ]
 }
