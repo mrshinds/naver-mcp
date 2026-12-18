@@ -7,13 +7,13 @@
     "url": "https://github.com/mrshinds/naver-mcp",
     "source": "github"
   },
-  "version": "0.1.2",
+  "version": "0.1.3",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "naver-mcp",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "transport": { "type": "stdio" },
       "environmentVariables": [
         { "name": "NAVER_ID", "description": "Naver ID (turns on Mail and Calendar)", "isRequired": false, "isSecret": false },

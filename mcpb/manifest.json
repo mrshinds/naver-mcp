@@ -58,16 +58,14 @@
       "type": "string",
       "title": "네이버 아이디",
       "description": "메일 · 달력에 씁니다. @naver.com은 빼고 넣어도 됩니다.",
-      "required": false,
-      "default": ""
+      "required": true
     },
     "naver_app_password": {
       "type": "string",
       "title": "네이버 애플리케이션 비밀번호",
       "description": "평소 로그인 비밀번호가 아닙니다. 네이버 → 내정보 → 보안설정 → 2단계 인증 → 애플리케이션 비밀번호 관리에서 만듭니다. 메일은 네이버 메일 환경설정에서 IMAP/SMTP 사용도 켜 주세요.",
       "sensitive": true,
-      "required": false,
-      "default": ""
+      "required": true
     },
     "maps_client_id": {
       "type": "string",

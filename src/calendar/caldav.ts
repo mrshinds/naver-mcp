@@ -169,14 +169,28 @@ export class NaverCalDAV {
   }
 
   resourceUrl(cal: Calendar, file: string) {
-    return new URL(encodeURIComponent(file), cal.url).toString();
+    return new URL(encodeURIComponent(file).replace(/%40/g, '@'), cal.url).toString();
   }
 
-  async getResource(url: string): Promise<Resource> {
+  // 일정 하나를 etag와 함께 받는다.
+  // 네이버는 GET 응답에 ETag 머리글을 주지 않아(2026-12-18 실측) calendar-multiget으로 받는다.
+  async getResource(url: string, cal?: Calendar): Promise<Resource> {
+    const href = new URL(url).pathname;
+    const collection = cal ? cal.url : url.replace(/[^/]+$/, '');
+    const body = XML_HEAD + `<C:calendar-multiget xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:prop><D:getetag/><C:calendar-data/></D:prop><D:href>${escapeXml(href)}</D:href></C:calendar-multiget>`;
+    const mg = await this.request('REPORT', collection, { depth: 1, body });
+    if (mg.status === 207) {
+      for (const resp of responses(mg.text)) {
+        const p = resp.props || resp.raw;
+        const ics = textOf(p, 'calendar-data');
+        if (ics.includes('BEGIN:VCALENDAR')) return { href: resp.href || href, url, etag: textOf(p, 'getetag') || null, ics };
+      }
+      throw new ToolError('NOT_FOUND', '그 일정을 찾지 못했어 (이미 지워졌을 수 있어)');
+    }
     const r = await this.request('GET', url);
     if (r.status === 404) throw new ToolError('NOT_FOUND', '그 일정을 찾지 못했어 (이미 지워졌을 수 있어)');
     if (r.status !== 200 || !r.text.includes('BEGIN:VCALENDAR')) throw new ToolError('NAVER_HTTP', `일정 받기 실패 (${r.status})`);
-    return { href: new URL(url).pathname, url, etag: r.etag, ics: r.text };
+    return { href, url, etag: r.etag, ics: r.text };
   }
 
   async create(url: string, ics: string) {

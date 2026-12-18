@@ -1,5 +1,6 @@
 // 가짜 네이버 CalDAV 서버 (시험 전용 · 지어낸 자료만)
-// 네이버처럼 calendar-query에는 주소만 주고, multiget에서 내용을 준다.
+// 네이버처럼: calendar-query에는 주소만 주고 multiget에서 내용을 준다 · GET에 ETag 머리글을 주지 않는다 ·
+// 새 일정은 PUT한 주소가 아니라 「UID.ics」 자리에 둔다 (2026-12-18 실측)
 import http from 'node:http';
 import { createHash } from 'node:crypto';
 
@@ -41,6 +42,13 @@ export function startCalDAV({ user, password, calendars }) {
     if (req.method === 'REPORT' && !file) {
       if (body.includes('calendar-multiget')) {
         const hrefs = [...body.matchAll(/<D:href>([^<]+)<\/D:href>/g)].map((x) => x[1].replace(/&amp;/g, '&'));
+        // 읽은 직후 다른 기기가 고친 것처럼 바꾸는 시험 장치 (GET · multiget 모두)
+        setImmediate(() => hrefs.forEach((h) => {
+          const f = decodeURIComponent(h.split('/').pop());
+          const hook = state.afterGet.get(f);
+          const it = cal.items.get(f);
+          if (hook && it) { state.afterGet.delete(f); hook(it); it.etag = etagOf(it.ics); }
+        }));
         return ms(hrefs.map((h) => {
           const f = decodeURIComponent(h.split('/').pop());
           const it = cal.items.get(f);
@@ -56,7 +64,7 @@ export function startCalDAV({ user, password, calendars }) {
     if (req.method === 'GET') {
       const it = cal.items.get(file);
       if (!it) { res.writeHead(404); return res.end(); }
-      res.writeHead(200, { 'Content-Type': 'text/calendar; charset=utf-8', ETag: it.etag });
+      res.writeHead(200, { 'Content-Type': 'text/calendar; charset=utf-8' });
       res.end(it.ics);
       const hook = state.afterGet.get(file);
       if (hook) { state.afterGet.delete(file); hook(it); it.etag = etagOf(it.ics); }
@@ -68,8 +76,10 @@ export function startCalDAV({ user, password, calendars }) {
       if (req.headers['if-none-match'] === '*' && cur) { res.writeHead(412); return res.end(); }
       if (req.headers['if-match'] && (!cur || cur.etag !== req.headers['if-match'])) { res.writeHead(412); return res.end(); }
       const etag = etagOf(body);
-      cal.items.set(file, { ics: body, etag });
-      res.writeHead(cur ? 204 : 201, { ETag: etag });
+      const uid = (body.match(/^UID:(.+)$/m) || [])[1]?.trim();
+      const stored = !cur && uid ? `${uid}.ics` : file;
+      cal.items.set(stored, { ics: body, etag });
+      res.writeHead(cur ? 204 : 201);
       return res.end();
     }
     if (req.method === 'DELETE') {

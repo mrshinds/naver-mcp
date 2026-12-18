@@ -81,6 +81,12 @@ test('만들기 — If-None-Match · 한글 제목 · 읽기 전용 캘린더 �
     assert.equal(r.isError, false, r.text);
     const put = dav.state.log.find((l) => l.method === 'PUT');
     assert.equal(put.ifNoneMatch, '*');
+    // 네이버처럼 UID.ics 자리에 저장돼도, 돌려준 eventId로 바로 읽고 고칠 수 있어야 함
+    const got = await s.call('calendar_get_event', { eventId: r.data.eventId });
+    assert.equal(got.isError, false, got.text);
+    assert.ok(got.data.etag, 'GET에 ETag가 없어도 etag를 받음');
+    const upd = await s.call('calendar_update_event', { eventId: r.data.eventId, etag: got.data.etag, location: '가상시 예시길 22' });
+    assert.equal(upd.isError, false, upd.text);
     const ev = await s.call('calendar_events', { start: '2026-12-28', end: '2026-12-28', calendar: '개인' });
     assert.equal(ev.data.events.length, 1);
     assert.equal(ev.data.events[0].title, '새 가상 일정, 쉼표; 포함');

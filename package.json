@@ -1,6 +1,6 @@
 {
   "name": "naver-mcp",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "네이버 메일 · 달력 · 지도를 하나로 묶은 MCP 서버 (Naver Mail, Calendar and Maps in one MCP server)",
   "mcpName": "io.github.mrshinds/naver-mcp",
   "type": "module",

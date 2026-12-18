@@ -49,14 +49,21 @@ test('manifest: 환경 변수마다 설정 칸이 있고 비밀 칸 · 위험한
     assert.equal(manifest.user_config[k].type, 'boolean');
     assert.equal(manifest.user_config[k].default, false);
   }
-  assert.ok(Object.values(manifest.user_config).every((u) => !u.required), '모든 칸은 선택 — 쓰는 기능만 채움');
+  // 설치하면서 바로 묻도록 네이버 아이디 · 비밀번호만 필수, 나머지는 쓰는 기능만 채움
+  const required = Object.entries(manifest.user_config).filter(([, u]) => u.required).map(([k]) => k).sort();
+  assert.deepEqual(required, ['naver_app_password', 'naver_id']);
   const built = JSON.parse(readFileSync(path.join(STAGE, 'manifest.json'), 'utf8'));
   const pkg = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   assert.equal(built.version, pkg.version);
 });
 
-test('설정 화면을 비워 두고 설치 → 연결 점검만 나오고 무엇을 넣을지 알려 줌', async () => {
-  const s = await launch({});
+test('필수 칸(아이디 · 비밀번호)을 비우면 설치 설정이 만들어지지 않음 → Claude 데스크톱이 입력을 물음', async () => {
+  const cfg = await getMcpConfigForManifest({ manifest, extensionPath: STAGE, systemDirs: { HOME: '/tmp', DESKTOP: '/tmp', DOCUMENTS: '/tmp', DOWNLOADS: '/tmp' }, userConfig: {}, pathSeparator: '/' });
+  assert.equal(cfg, undefined);
+});
+
+test('네이버 칸이 비어 넘어와도(글자 그대로) 서버는 연결 점검만 내고 무엇을 넣을지 알려 줌', async () => {
+  const s = await launch({ naver_id: '${user_config.naver_id}', naver_app_password: '${user_config.naver_app_password}' });
   try {
     assert.ok(Object.values(s.cfg.env).some((v) => v.startsWith('${user_config.')), '빈 칸은 글자 그대로 넘어옴(실제 동작 재현)');
     assert.deepEqual(await s.tools(), ['naver_mcp_check']);

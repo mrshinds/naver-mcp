@@ -76,7 +76,7 @@ export class CalendarService {
   async get(eventId: string) {
     const { calKey, file } = splitEventId(eventId);
     const cal = await this.calendarByKey(calKey);
-    const res = await this.dav.getResource(this.dav.resourceUrl(cal, file));
+    const res = await this.dav.getResource(this.dav.resourceUrl(cal, file), cal);
     return { cal, res };
   }
 
@@ -174,7 +174,8 @@ export function registerCalendarTools(server: McpServer, svc: CalendarService, t
     if (cal.writable === false) throw new ToolError('READ_ONLY', '읽기 전용 캘린더라 일정을 넣을 수 없어');
     if (cal.components.length && !cal.components.includes('VEVENT')) throw new ToolError('UNSUPPORTED', '이 캘린더는 일정을 받지 않아');
     const { uid, ics } = buildNewIcs({ title: a.title, start: a.start, end: a.end, allDay: a.allDay, location: a.location, description: a.description }, tz);
-    const file = `${uid.replace(/@.*/, '')}.ics`;
+    // 네이버는 PUT한 주소가 아니라 「UID.ics」 자리에 일정을 둔다(2026-12-18 실측) → 처음부터 그 이름으로 만든다
+    const file = `${uid}.ics`;
     const r = await svc.dav.create(svc.dav.resourceUrl(cal, file), ics);
     return ok({ created: true, eventId: `${cal.key}/${file}`, calendar: cal.name, etag: r.etag });
   }));
