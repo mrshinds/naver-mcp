@@ -30,6 +30,28 @@ export function parseCoord(s: string): Point | null {
   return { lat: a, lng: b };
 }
 
+// 일정 장소 글을 주소 검색에 맞게 다듬은 후보들 (실측: 「03938, 서울특별시, 마포구 모래내로  17」처럼 우편번호 · 쉼표가 섞여 옴)
+export function addressVariants(raw: string): string[] {
+  const base = raw
+    .replace(/^\s*\(?\d{5}\)?\s*,?\s*/, '')
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/[,，]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const out = [raw.trim(), base];
+  // 끝의 층 · 호 · 동 호수 같은 세부를 떼어 가며 한 단계씩 줄인다 (최대 2번)
+  let cur = base;
+  for (let i = 0; i < 2; i++) {
+    const next = cur.replace(/\s+\S*(?:\d+층|\d+호|\d+동|B\d+|지하\s*\d+층?)\s*$/i, '');
+    // 지점 · 건물 이름은 앞에 번지가 있을 때만 뗀다 (「모의 카페 본점」 같은 이름은 그대로)
+    const trimmed = (/\d/.test(next) ? next.replace(/\s+[^\s\d]+(?:점|관|빌딩|타워|센터)\s*$/, '') : next).trim();
+    if (!trimmed || trimmed === cur) break;
+    out.push(trimmed);
+    cur = trimmed;
+  }
+  return [...new Set(out.filter(Boolean))];
+}
+
 export const DIRECTIONS_OPTIONS = ['trafast', 'tracomfort', 'traoptimal', 'traavoidtoll', 'traavoidcaronly'] as const;
 export type DirectionsOption = typeof DIRECTIONS_OPTIONS[number];
 
@@ -127,8 +149,10 @@ export class MapService {
     const c = parseCoord(s);
     if (c) return c;
     if (this.maps) {
-      const hits = await this.geocode(s);
-      if (hits.length) return { ...hits[0], name: s };
+      for (const q of addressVariants(s)) {
+        const hits = await this.geocode(q);
+        if (hits.length) return { ...hits[0], name: s };
+      }
     }
     if (this.search) {
       const hits = await this.places(s, 1);

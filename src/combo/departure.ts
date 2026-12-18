@@ -53,7 +53,8 @@ export function registerDepartureTool(server: McpServer, cal: CalendarService, m
     if (view.allDay) {
       return ok({ status: 'ALL_DAY', message: '종일 일정이라 출발 시각을 정할 수 없어. 이동 시간과 링크만 줄게', ...base });
     }
-    const leaveMs = view.startMs - route.durationMs - buffer * 60000;
+    // 분 단위로 내림 (초까지 보여 주면 읽기 어렵고 늦을 수 있어서)
+    const leaveMs = Math.floor((view.startMs - route.durationMs - buffer * 60000) / 60000) * 60000;
     const leaveBy = formatInTz(leaveMs, tz);
     const late = leaveMs < Date.now();
     return ok({
