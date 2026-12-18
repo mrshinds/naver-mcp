@@ -16,7 +16,7 @@ const MARK: Record<Status, string> = { ok: '✅', off: '⏸', warn: '⚠️', fa
 
 const FIX = {
   naverKey: '네이버 → 내정보 → 보안설정 → 2단계 인증 → 애플리케이션 비밀번호 관리에서 새 비밀번호를 만들어 넣어 줘 (평소 로그인 비밀번호가 아니야)',
-  imap: '네이버 메일 → 환경설정 → POP3/IMAP 설정에서 「IMAP/SMTP 사용」을 켜 줘',
+  imap: '네이버 메일 → 환경설정 → POP3/IMAP 설정 → IMAP/SMTP 설정 탭에서 「사용함」을 고르고 저장해 줘 (오래 안 쓰면 「사용 안 함」으로 바뀔 수 있어)',
   maps: '네이버 클라우드 콘솔 → Maps → Application에서 Client ID · Secret을 확인하고, 쓸 API(Geocoding · Reverse Geocoding · Directions 5 · Directions 15)가 선택돼 있는지 봐 줘',
   hub: '네이버 클라우드 콘솔 → NAVER API HUB → Application에서 Client ID · Secret과 지역 검색 이용 신청을 확인해 줘',
 };

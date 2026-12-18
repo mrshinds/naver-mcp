@@ -47,12 +47,14 @@ export class MailService {
     return this.cfg.user.includes('@') ? this.cfg.user : `${this.cfg.user}@naver.com`;
   }
 
-  private async withClient<T>(fn: (c: ImapFlow) => Promise<T>): Promise<T> {
-    const client = new ImapFlow({
+  private loginMethod: 'LOGIN' | undefined = undefined;
+
+  private newClient() {
+    return new ImapFlow({
       host: this.cfg.imap.host,
       port: this.cfg.imap.port,
       secure: this.cfg.imap.secure,
-      auth: { user: this.cfg.user, pass: this.cfg.password },
+      auth: { user: this.cfg.user, pass: this.cfg.password, ...(this.loginMethod ? { loginMethod: this.loginMethod } : {}) },
       logger: false,
       disableAutoIdle: true,
       connectionTimeout: 20000,
@@ -60,13 +62,33 @@ export class MailService {
       socketTimeout: 60000,
       clientInfo: { name: 'naver-mcp' },
     });
+  }
+
+  private async withClient<T>(fn: (c: ImapFlow) => Promise<T>): Promise<T> {
+    let client = this.newClient();
     client.on('error', () => { /* 접속 오류는 아래 catch에서 다룬다 */ });
     try {
-      await client.connect();
+      try {
+        await client.connect();
+      } catch (first) {
+        // AUTHENTICATE PLAIN이 거절되면 LOGIN 명령으로 한 번 더 해 본다
+        if (!(first as { authenticationFailed?: boolean })?.authenticationFailed || this.loginMethod) throw first;
+        this.loginMethod = 'LOGIN';
+        client = this.newClient();
+        client.on('error', () => {});
+        try {
+          await client.connect();
+        } catch (second) {
+          this.loginMethod = undefined;
+          throw second;
+        }
+      }
     } catch (err) {
-      const e = err as { authenticationFailed?: boolean; code?: string; responseText?: string };
+      const e = err as { authenticationFailed?: boolean; code?: string; response?: unknown; responseText?: string; serverResponseCode?: string };
       if (e?.authenticationFailed) {
-        throw new ToolError('NAVER_AUTH', '네이버 메일 로그인에 실패했어. 아이디 · 애플리케이션 비밀번호와, 네이버 메일 환경설정의 「IMAP/SMTP 사용」이 켜져 있는지 확인해 줘');
+        // 네이버가 돌려준 문구(비밀번호 · 메일 내용은 없음)를 붙여 원인을 가린다
+        const said = serverSaid(e, this.cfg.user, this.cfg.password);
+        throw new ToolError('NAVER_AUTH', `네이버 메일 로그인에 실패했어${said}. 아이디 · 애플리케이션 비밀번호와, 네이버 메일 환경설정의 「IMAP/SMTP 사용」이 켜져 있는지 확인해 줘`);
       }
       throw new ToolError('NAVER_NETWORK', `네이버 메일 서버에 닿지 못했어 (${e?.code || 'error'})`);
     }
@@ -319,6 +341,15 @@ export class MailService {
       transport.close();
     }
   }
+}
+
+// 서버가 준 실패 문구를 짧게. 혹시 아이디 · 비밀번호가 섞여 있으면 지운다
+export function serverSaid(e: { response?: unknown; responseText?: string; serverResponseCode?: string }, user: string, pass: string) {
+  const text = typeof e.response === 'string' ? e.response : e.responseText;
+  let t = [e.serverResponseCode, text].filter(Boolean).join(' ').replace(/[\r\n]+/g, ' ').trim();
+  for (const secret of [pass, user]) if (secret) t = t.split(secret).join('***');
+  t = t.slice(0, 120);
+  return t ? ` (네이버 답: ${t})` : '';
 }
 
 export interface Message {
