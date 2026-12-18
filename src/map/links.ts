@@ -30,7 +30,7 @@ export function appLink(mode: Mode, from: Point | null, to: Point, via: Point[] 
   q.set('dlat', String(to.lat));
   q.set('dlng', String(to.lng));
   q.set('dname', label(to, '도착'));
-  via.slice(0, 5).forEach((v, i) => {
+  via.slice(0, APP_VIA_MAX).forEach((v, i) => {
     q.set(`v${i + 1}lat`, String(v.lat));
     q.set(`v${i + 1}lng`, String(v.lng));
     q.set(`v${i + 1}name`, label(v, `경유${i + 1}`));
@@ -48,10 +48,16 @@ export function webLink(mode: Mode, from: Point | null, to: Point) {
   return `https://map.naver.com/p/directions/${s}/${seg(to, '도착')}/-/${WEB_MODE[mode]}`;
 }
 
+export const APP_VIA_MAX = 5;
+
 export function routeLinks(from: Point | null, to: Point, via: Point[] = []) {
-  const out: Record<string, { app: string; web: string }> = {};
+  const out: Record<string, { app: string; web: string; note?: string }> = {};
   for (const [key, mode] of [['car', 'car'], ['transit', 'public'], ['walk', 'walk']] as const) {
     out[key] = { app: appLink(mode, from, to, mode === 'car' ? via : []), web: webLink(mode, from, to) };
+  }
+  // 앱 링크는 경유지를 5곳까지만 받는다 (2026-12-18 실측)
+  if (via.length > APP_VIA_MAX) {
+    out.car.note = `앱 링크에는 경유지 ${via.length}곳 중 앞 ${APP_VIA_MAX}곳만 들어갔어. 나머지 경유지는 지도 앱에서 직접 더해 줘`;
   }
   return out;
 }

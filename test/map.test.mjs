@@ -84,6 +84,34 @@ test('길찾기 링크 — 자동차 · 대중교통 · 도보 · 웹', async ()
   } finally { await s.close(); }
 });
 
+test('길찾기 링크 이름 — 일정 원문 대신 찾아낸 주소 · 원문은 input에', async () => {
+  const s = await connect(env());
+  try {
+    const raw = '04512 가상시 테스트로 1, 2층';
+    const r = await s.call('map_route_links', { destination: raw });
+    assert.equal(r.isError, false, r.text);
+    assert.equal(r.data.destination.input, raw);
+    const dname = new URL(r.data.links.car.app.replace('nmap://', 'http://x/')).searchParams.get('dname');
+    assert.equal(dname, '가상시 가상구 테스트로 1');
+    assert.ok(!r.data.links.car.web.includes(encodeURIComponent('2층')));
+  } finally { await s.close(); }
+});
+
+test('자동차 앱 링크 — 경유지 6곳 이상이면 앞 5곳만 · 안내 붙음', async () => {
+  const s = await connect(env());
+  try {
+    const via = Array.from({ length: 6 }, (_, i) => ({ lat: 37.5 + i / 100, lng: 127 + i / 100, name: `경유 ${i + 1}` }));
+    const r = await s.call('map_route_links', { destination: { lat: 37.6, lng: 127.1 }, waypoints: via });
+    assert.equal(r.isError, false, r.text);
+    const car = r.data.links.car;
+    assert.ok(car.app.includes('v5lat='));
+    assert.ok(!car.app.includes('v6lat='));
+    assert.match(car.note, /6곳 중 앞 5곳/);
+    const five = await s.call('map_route_links', { destination: { lat: 37.6, lng: 127.1 }, waypoints: via.slice(0, 5) });
+    assert.equal(five.data.links.car.note, undefined);
+  } finally { await s.close(); }
+});
+
 test('열쇠가 틀리면 인증 실패 문구 · 열쇠 값은 오류문에 없음', async () => {
   const s = await connect(env({ NAVER_MAPS_CLIENT_SECRET: 'wrong-maps-secret' }));
   try {

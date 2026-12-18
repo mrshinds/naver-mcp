@@ -5,12 +5,17 @@ import { ImapFlow, type ListResponse, type SearchObject } from 'imapflow';
 import { simpleParser, type ParsedMail, type AddressObject } from 'mailparser';
 import MailComposer from 'nodemailer/lib/mail-composer/index.js';
 import nodemailer from 'nodemailer';
+import { randomUUID } from 'node:crypto';
 import type { Config } from '../config.js';
 import { ToolError, clip } from '../util.js';
 
 type MailCfg = NonNullable<Config['mail']>;
 
 export interface Folder { path: string; name: string; specialUse: string | null; messages?: number; unseen?: number }
+
+// 대화 묶음에서 기본으로 빼는 편지함 (스팸 · 지운 편지함)
+const SKIP_USES = new Set(['\\Junk', '\\Trash']);
+const SKIP_NAMES = ['junk', 'spam', 'trash', 'deleted messages', 'deleted', '스팸메일함', '휴지통'];
 
 const SPECIAL_NAMES: Record<string, string[]> = {
   '\\Drafts': ['drafts', '임시보관함'],
@@ -207,13 +212,16 @@ export class MailService {
     });
   }
 
-  async thread(folder: string, uid: number, limit: number) {
+  async thread(folder: string, uid: number, limit: number, includeJunk = false) {
     return this.withClient(async (c) => {
       const p = await this.parsed(c, folder, uid);
       const subj = baseSubject(p.subject || '');
-      // 받은편지함 · 보낸메일함 · 지금 편지함을 모두 본다 (보낸 메일에서 시작해도 받은 답장이 보이게)
-      const sent = await this.special(c, '\\Sent', null);
-      const folders = [...new Set([folder, 'INBOX', ...(sent ? [sent] : [])])];
+      // 고를 수 있는 편지함을 모두 본다. 분류 규칙으로 다른 편지함에 들어간 답장도 잡히게 (2026-12-19 실측)
+      // 스팸 · 지운 편지함은 includeJunk일 때만
+      const all = await c.list();
+      const pickable = all.filter((f) => !(f.flags && f.flags.has('\\Noselect')) && !(f.flags && f.flags.has('\\NonExistent')));
+      const skip = (f: ListResponse) => !includeJunk && ((f.specialUse && SKIP_USES.has(f.specialUse)) || SKIP_NAMES.includes(f.name.toLowerCase()) || SKIP_NAMES.includes(f.path.toLowerCase()));
+      const folders = [...new Set([folder, ...pickable.filter((f) => !skip(f)).map((f) => f.path)])];
 
       type Node = { folder: string; uid: number; id: string | null; refs: string[]; date: string | null; from: string[]; subject: string };
       const nodes: Node[] = [];
@@ -262,7 +270,7 @@ export class MailService {
         .sort((a, b) => String(a.date).localeCompare(String(b.date)))
         .slice(-limit)
         .map(({ folder: f, uid: u, date, from, subject }) => ({ folder: f, uid: u, date, from, subject }));
-      return { subject: subj, count: list.length, messages: list };
+      return { subject: subj, count: list.length, searchedFolders: folders.length, messages: list };
     });
   }
 
@@ -280,7 +288,10 @@ export class MailService {
   private async compose(m: Message, extra: { inReplyTo?: string; references?: string; subject?: string }) {
     const subject = m.subject ?? extra.subject;
     if (!subject) throw new ToolError('BAD_INPUT', '제목이 필요해');
+    // Message-ID를 직접 정해 두면 보낸 뒤 돌려주는 값이 실제 메일과 같다 (2026-12-19 실측: 서버 응답 값은 달랐음)
+    const messageId = `<${randomUUID()}@${this.fromAddress.split('@')[1] || 'naver.com'}>`;
     const mail = new MailComposer({
+      messageId,
       from: this.fromAddress,
       to: m.to,
       cc: m.cc,
@@ -291,7 +302,7 @@ export class MailService {
       references: extra.references,
       textEncoding: 'base64',
     });
-    return { raw: await mail.compile().build(), subject, extra };
+    return { raw: await mail.compile().build(), subject, extra, messageId };
   }
 
   async draft(m: Message) {
@@ -328,7 +339,7 @@ export class MailService {
   async send(m: Message) {
     if (!this.cfg.allowSend) throw new ToolError('DISABLED', '보내기가 꺼져 있어');
     const extra = m.replyTo ? await this.withClient((c) => this.replyHeaders(c, m.replyTo)) : {};
-    const { raw } = await this.compose(m, extra);
+    const { raw, messageId } = await this.compose(m, extra);
     const transport = nodemailer.createTransport({
       host: this.cfg.smtp.host,
       port: this.cfg.smtp.port,
@@ -339,7 +350,7 @@ export class MailService {
     const rcpt = [m.to, m.cc, m.bcc].flat().filter((x): x is string => !!x);
     try {
       const info = await transport.sendMail({ envelope: { from: this.fromAddress, to: rcpt }, raw });
-      return { sent: true, messageId: info.messageId || null, accepted: info.accepted.length, rejected: info.rejected.length };
+      return { sent: true, messageId, accepted: info.accepted.length, rejected: info.rejected.length };
     } catch (err) {
       const e = err as { code?: string; responseCode?: number };
       if (e?.code === 'EAUTH') throw new ToolError('NAVER_AUTH', '네이버 메일(SMTP) 로그인에 실패했어. 아이디 · 애플리케이션 비밀번호와 IMAP/SMTP 사용 설정을 확인해 줘');

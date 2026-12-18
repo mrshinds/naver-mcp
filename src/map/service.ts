@@ -4,7 +4,8 @@
 import type { Config } from '../config.js';
 import { ToolError } from '../util.js';
 
-export interface Point { lat: number; lng: number; name?: string; address?: string }
+// input: 사람이 준 원래 글(일정 장소 칸 등). 링크 이름에는 쓰지 않는다
+export interface Point { lat: number; lng: number; name?: string; address?: string; input?: string }
 export type PointInput = string | { lat: number; lng: number; name?: string };
 
 type Fetch = typeof globalThis.fetch;
@@ -151,12 +152,13 @@ export class MapService {
     if (this.maps) {
       for (const q of addressVariants(s)) {
         const hits = await this.geocode(q);
-        if (hits.length) return { ...hits[0], name: s };
+        // 링크 이름은 찾아낸 주소로 (일정 원문은 input에 남김 · 2026-12-19)
+        if (hits.length) return { ...hits[0], ...(hits[0].address ? {} : { name: q }), input: s };
       }
     }
     if (this.search) {
       const hits = await this.places(s, 1);
-      if (hits.length) return { lat: hits[0].lat, lng: hits[0].lng, name: hits[0].name, address: hits[0].address };
+      if (hits.length) return { lat: hits[0].lat, lng: hits[0].lng, name: hits[0].name, address: hits[0].address, input: s };
     }
     return null;
   }

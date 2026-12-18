@@ -9,6 +9,7 @@ const folder = z.string().optional().describe('편지함 경로 (기본 INBOX). 
 const uid = z.number().int().positive().describe('mail_search가 준 uid');
 const addrs = z.array(z.string()).describe('받는 사람 메일 주소 목록');
 const ATTACH_INLINE_MAX = 5 * 1024 * 1024;
+const IMAP_VISIBLE_MAX = 1000;
 
 const messageShape = {
   to: addrs,
@@ -25,7 +26,12 @@ export function registerMailTools(server: McpServer, mail: MailService, download
     description: '네이버 메일 편지함 목록과 메일 수 · 안 읽은 수를 돌려준다.',
     inputSchema: {},
     annotations: { readOnlyHint: true, openWorldHint: true },
-  }, async () => run(async () => ok({ folders: await mail.folders(true) })));
+  }, async () => run(async () => {
+    const folders = await mail.folders(true);
+    // 네이버 IMAP은 편지함마다 최근 1000통까지만 보여 주는 것으로 보인다 (2026-12-19 실측: 받은편지함이 늘 정확히 1000)
+    const capped = folders.filter((f) => f.messages === IMAP_VISIBLE_MAX).map((f) => f.path);
+    return ok({ folders, ...(capped.length ? { note: `${capped.join(' · ')}: 메일 수가 ${IMAP_VISIBLE_MAX}통으로 나오면 네이버가 IMAP에 최근 ${IMAP_VISIBLE_MAX}통만 보여 주는 것이라, 그보다 오래된 메일은 찾을 수 없어. 오래된 메일은 네이버 메일 웹에서 찾아 줘` } : {}) });
+  }));
 
   server.registerTool('mail_search', {
     title: '메일 찾기',
@@ -53,10 +59,10 @@ export function registerMailTools(server: McpServer, mail: MailService, download
 
   server.registerTool('mail_thread', {
     title: '대화 묶음',
-    description: '메일 한 통과 같은 대화(답장 · 전달로 이어진 메일)를 받은편지함과 보낸메일함에서 찾아 시간순으로 돌려준다.',
-    inputSchema: { folder, uid, limit: z.number().int().min(1).max(100).optional().describe('최대 개수 (기본 30)') },
+    description: '메일 한 통과 같은 대화(답장 · 전달로 이어진 메일)를 모든 편지함에서 찾아 시간순으로 돌려준다. 스팸 · 지운 편지함은 includeJunk일 때만 본다.',
+    inputSchema: { folder, uid, limit: z.number().int().min(1).max(100).optional().describe('최대 개수 (기본 30)'), includeJunk: z.boolean().optional().describe('스팸 · 지운 편지함도 볼지 (기본 false)') },
     annotations: { readOnlyHint: true, openWorldHint: true },
-  }, async (a) => run(async () => ok(await mail.thread(a.folder ?? 'INBOX', a.uid, a.limit ?? 30))));
+  }, async (a) => run(async () => ok(await mail.thread(a.folder ?? 'INBOX', a.uid, a.limit ?? 30, a.includeJunk ?? false))));
 
   server.registerTool('mail_get_attachment', {
     title: '첨부 받기',

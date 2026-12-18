@@ -75,8 +75,8 @@ export function registerMapTools(server: McpServer, map: MapService) {
   if (map.hasMaps || map.hasSearch) {
     server.registerTool('map_route_links', {
       title: '길찾기 링크',
-      description: '네이버 지도 앱에서 자동차 · 대중교통 · 도보 길찾기를 바로 여는 링크(nmap://)와 웹 링크를 돌려준다. 출발지를 비우면 앱이 현재 위치에서 출발한다. 소요 시간은 계산하지 않는다.',
-      inputSchema: { origin: pointSchema.optional(), destination: pointSchema, waypoints: z.array(pointSchema).max(5).optional().describe('자동차 링크에만 들어감') },
+      description: '네이버 지도 앱에서 자동차 · 대중교통 · 도보 길찾기를 바로 여는 링크(nmap://)와 웹 링크를 돌려준다. 출발지를 비우면 앱이 현재 위치에서 출발한다. 경유지는 자동차 앱 링크에 5곳까지 들어간다. 소요 시간은 계산하지 않는다.',
+      inputSchema: { origin: pointSchema.optional(), destination: pointSchema, waypoints: z.array(pointSchema).max(15).optional().describe('자동차 앱 링크에만 들어감 · 앱 링크는 앞 5곳까지') },
       annotations: { readOnlyHint: true, openWorldHint: false },
     }, async (a) => run(async () => {
       const from = a.origin ? await mustResolve(map, a.origin, '출발지') : null;

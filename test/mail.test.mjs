@@ -14,6 +14,9 @@ before(async () => {
   const c = await composed({ from: '가상 동료 <colleague@example.com>', to: 'tester@example.com', subject: 'Re: 분기 회의 안내', text: '확인 고마워요.', messageId: '<c1@example.com>', inReplyTo: '<b1@example.com>', references: '<a1@example.com> <b1@example.com>', date: new Date('2026-12-12T01:00:00Z') });
   const d = await composed({ from: '다른 사람 <other@example.com>', to: 'tester@example.com', subject: '분기 회의 안내', text: '제목만 같은 다른 메일', messageId: '<d1@example.com>', date: new Date('2026-12-13T01:00:00Z') });
   const att = await composed({ from: 'files@example.com', to: 'tester@example.com', subject: '첨부 시험', text: '파일 보냄', messageId: '<f1@example.com>', attachments: [{ filename: '가상 보고서.txt', content: '첨부 내용입니다' }] });
+  // 분류 규칙으로 다른 편지함에 들어간 답장 (2026-12-19 실측 사례) · 스팸함의 답장
+  const e = await composed({ from: '가상 동료 <colleague@example.com>', to: 'tester@example.com', subject: 'Re: 분기 회의 안내', text: '자료도 보낼게요.', messageId: '<e1@example.com>', inReplyTo: '<c1@example.com>', references: '<a1@example.com> <b1@example.com> <c1@example.com>', date: new Date('2026-12-14T01:00:00Z') });
+  const j = await composed({ from: 'spam@example.com', to: 'tester@example.com', subject: 'Re: 분기 회의 안내', text: '스팸함 답장', messageId: '<j1@example.com>', inReplyTo: '<a1@example.com>', references: '<a1@example.com>', date: new Date('2026-12-15T01:00:00Z') });
   const b = await composed({ from: 'tester@example.com', to: 'colleague@example.com', subject: 'Re: 분기 회의 안내', text: '참석할게요.', messageId: '<b1@example.com>', inReplyTo: '<a1@example.com>', references: '<a1@example.com>', date: new Date('2026-12-11T01:00:00Z') });
   imap = await startImap({
     user: USER, password: PASS,
@@ -27,6 +30,8 @@ before(async () => {
       ] },
       { name: '보낸메일함', specialUse: '\\Sent', messages: [{ raw: b, flags: ['\\Seen'] }] },
       { name: '임시보관함', specialUse: '\\Drafts', messages: [] },
+      { name: '거래처', messages: [{ raw: e, flags: ['\\Seen'] }] },
+      { name: '스팸메일함', specialUse: '\\Junk', messages: [{ raw: j, flags: ['\\Seen'] }] },
     ],
   });
   smtp = new SMTPServer({
@@ -52,7 +57,7 @@ test('편지함 목록 · 한글 편지함 이름', async () => {
     const r = await s.call('mail_list_folders');
     assert.equal(r.isError, false, r.text);
     const names = r.data.folders.map((f) => f.path);
-    assert.deepEqual(names.sort(), ['INBOX', '보낸메일함', '임시보관함'].sort());
+    assert.deepEqual(names.sort(), ['INBOX', '보낸메일함', '임시보관함', '거래처', '스팸메일함'].sort());
     assert.equal(r.data.folders.find((f) => f.path === 'INBOX').unseen, 4);
   } finally { await s.close(); }
 });
@@ -85,13 +90,15 @@ test('메일 읽기 · ks_c_5601-1987 한글이 깨지지 않음 · 읽음 표�
   } finally { await s.close(); }
 });
 
-test('대화 묶음 · 보낸메일함 포함 · 제목만 같은 메일은 빠짐', async () => {
+test('대화 묶음 · 보낸메일함 · 분류된 편지함 포함 · 제목만 같은 메일과 스팸함은 빠짐', async () => {
   const s = await connect(env());
   try {
     const r = await s.call('mail_thread', { uid: 3 });
     assert.equal(r.isError, false, r.text);
     assert.equal(r.data.subject, '분기 회의 안내');
-    assert.deepEqual(r.data.messages.map((m) => `${m.folder}:${m.uid}`), ['INBOX:1', '보낸메일함:1', 'INBOX:3']);
+    assert.deepEqual(r.data.messages.map((m) => `${m.folder}:${m.uid}`), ['INBOX:1', '보낸메일함:1', 'INBOX:3', '거래처:1']);
+    const withJunk = await s.call('mail_thread', { uid: 3, includeJunk: true });
+    assert.deepEqual(withJunk.data.messages.map((m) => `${m.folder}:${m.uid}`), ['INBOX:1', '보낸메일함:1', 'INBOX:3', '거래처:1', '스팸메일함:1']);
   } finally { await s.close(); }
 });
 
@@ -100,7 +107,7 @@ test('대화 묶음 · 보낸메일함에서 시작해도 받은 메일까지 �
   try {
     const r = await s.call('mail_thread', { folder: '보낸메일함', uid: 1 });
     assert.equal(r.isError, false, r.text);
-    assert.deepEqual(r.data.messages.map((m) => `${m.folder}:${m.uid}`), ['INBOX:1', '보낸메일함:1', 'INBOX:3']);
+    assert.deepEqual(r.data.messages.map((m) => `${m.folder}:${m.uid}`), ['INBOX:1', '보낸메일함:1', 'INBOX:3', '거래처:1']);
   } finally { await s.close(); }
 });
 
@@ -157,6 +164,11 @@ test('보내기 켜면 도구가 나오고 destructiveHint가 달림 · 실제�
     assert.equal(r.isError, false, r.text);
     assert.equal(sent.length, 1);
     assert.deepEqual(sent[0].rcpt, ['tester@example.com']);
+    // 돌려준 Message-ID가 실제로 보낸 메일의 머리글과 같다
+    const hdr = /^message-id:\s*(<[^>]+>)/im.exec(sent[0].raw);
+    assert.ok(hdr, 'Message-ID 머리글이 있어야 해');
+    assert.equal(r.data.messageId, hdr[1]);
+    assert.match(r.data.messageId, /^<[0-9a-f-]{36}@[^>]+>$/);
   } finally { await s.close(); }
 });
 
