@@ -1,0 +1,25 @@
+# MCP Registry에 server.json을 올린다. GitHub OIDC로 io.github.mrshinds 이름공간을 증명하므로 열쇠가 필요 없다.
+# npm 게시와 Release(.mcpb) 업로드를 마친 뒤 Actions 화면에서 「Run workflow」로 돌린다.
+name: registry
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: mcp-publisher 받기
+        run: |
+          curl -sSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
+          ./mcp-publisher --help | head -1
+      - name: server.json 검사
+        run: ./mcp-publisher validate
+      - name: npm 판이 보일 때까지 기다리기
+        run: ./mcp-publisher wait-for-npm --timeout 10m
+      - name: 로그인 (GitHub OIDC)
+        run: ./mcp-publisher login github-oidc
+      - name: 게시
+        run: ./mcp-publisher publish --skip-existing
