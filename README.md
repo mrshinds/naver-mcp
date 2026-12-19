@@ -1,5 +1,7 @@
 # naver-mcp
 
+[![npm](https://img.shields.io/npm/v/naver-mcp)](https://www.npmjs.com/package/naver-mcp) [![test](https://github.com/mrshinds/naver-mcp/actions/workflows/test.yml/badge.svg)](https://github.com/mrshinds/naver-mcp/actions/workflows/test.yml) [![license](https://img.shields.io/npm/l/naver-mcp)](LICENSE) [![naver-mcp MCP server](https://glama.ai/mcp/servers/mrshinds/naver-mcp/badges/score.svg)](https://glama.ai/mcp/servers/mrshinds/naver-mcp)
+
 네이버 메일, 네이버 캘린더, 네이버 지도를 Claude에서 쓸 수 있게 해 주는 MCP 서버입니다. 메일 검색과 읽기, 일정 조회와 등록, 주소와 경로 검색을 지원하고, 일정 장소까지 걸리는 시간을 계산해 출발 시각을 알려 주는 기능을 함께 제공합니다.
 
 - 인증 정보를 넣은 기능만 활성화됩니다. 인증 정보가 없는 기능의 도구는 목록에 노출하지 않습니다.
