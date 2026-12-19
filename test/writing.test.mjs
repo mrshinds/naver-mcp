@@ -73,13 +73,22 @@ test('설치 화면(manifest) — 같은 규칙', () => {
   assert.deepEqual(bad, []);
 });
 
-test('문서(README · PRIVACY · CHANGELOG) — 같은 규칙', () => {
+// 문서는 합니다체: 문장이 해요체로 끝나면 걸린다
+// 「~하세요」 꼴의 안내는 개발 문서에서도 흔히 쓰므로 허용한다
+const HAEYO = /(?<!세)요$/;
+
+test('문서(README · PRIVACY · CHANGELOG · WRITING) — 합니다체 · 같은 금지 규칙', () => {
   const bad = [];
-  for (const f of ['README.md', 'PRIVACY.md', 'CHANGELOG.md']) {
+  for (const f of ['README.md', 'PRIVACY.md', 'CHANGELOG.md', 'docs/WRITING.md']) {
     const s = readFileSync(path.join(ROOT, f), 'utf8');
-    // 영어 요약 절은 한국어 규칙 밖
-    const ko = s.split(/^## English/m)[0].split(/^### English/m)[0];
-    ko.split('\n').forEach((line, i) => bad.push(...problems(`${f}:${i + 1}`, line)));
+    // 영어 요약 절은 한국어 규칙 밖 · WRITING.md의 「쓰지 않는 말」 표와 목록은 예시라서 뺀다
+    // 코드 블록(점검 결과 예시 등)은 화면 문구라서 뺀다 · 줄 번호는 유지
+    let ko = s.split(/^## English/m)[0].replace(/```[\s\S]*?```/g, (b) => b.replace(/[^\n]/g, ''));
+    if (f.endsWith('WRITING.md')) ko = ko.split(/^## 용어/m)[0] + (ko.split(/^## 표시/m)[1] || '').split(/^## 쓰지 않는 표현/m)[0].replace(/^>.*$/gm, '');
+    ko.split('\n').forEach((line, i) => {
+      bad.push(...problems(`${f}:${i + 1}`, line));
+      for (const st of sentences(line)) if (HAEYO.test(st)) bad.push(`${f}:${i + 1}: 해요체 「${st.slice(-20)}」`);
+    });
   }
   assert.deepEqual(bad, []);
 });

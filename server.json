@@ -80,7 +80,7 @@
       "registryType": "mcpb",
       "identifier": "https://github.com/mrshinds/naver-mcp/releases/download/v0.3.0/naver-mcp-0.3.0.mcpb",
       "version": "0.3.0",
-      "fileSha256": "811a8069bc220c28123a7eea96a5faeadf3ea5064bacaa8bec5afa16e572b10d",
+      "fileSha256": "c35d1f4088c928386031f66d8084d7aa775c8d0f133925a6e9be7c9430f87fbe",
       "transport": {
         "type": "stdio"
       }
