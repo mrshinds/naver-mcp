@@ -7,13 +7,13 @@
     "url": "https://github.com/mrshinds/naver-mcp",
     "source": "github"
   },
-  "version": "0.2.0",
+  "version": "0.3.0",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "naver-mcp",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "transport": {
         "type": "stdio"
       },
@@ -78,9 +78,9 @@
     },
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/mrshinds/naver-mcp/releases/download/v0.2.0/naver-mcp-0.2.0.mcpb",
-      "version": "0.2.0",
-      "fileSha256": "24adf34f10d79a765b54dffe8868a4899d66d92cac1c8a30126ab7283eb38e31",
+      "identifier": "https://github.com/mrshinds/naver-mcp/releases/download/v0.3.0/naver-mcp-0.3.0.mcpb",
+      "version": "0.3.0",
+      "fileSha256": "811a8069bc220c28123a7eea96a5faeadf3ea5064bacaa8bec5afa16e572b10d",
       "transport": {
         "type": "stdio"
       }
