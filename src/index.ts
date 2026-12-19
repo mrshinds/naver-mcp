@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// naver-mcp — 네이버 메일 · 달력 · 지도를 하나로 묶은 MCP 서버 (stdio)
+// naver-mcp: 네이버 메일 · 캘린더 · 지도를 하나로 묶은 MCP 서버 (stdio)
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
@@ -18,8 +18,8 @@ const VERSION = (createRequire(import.meta.url)('../package.json') as { version:
 
 export function createServer(cfg: Config) {
   const enabled: string[] = [];
-  if (cfg.mail) enabled.push(cfg.mail.allowSend ? '메일(보내기 켜짐)' : '메일');
-  if (cfg.calendar) enabled.push(cfg.calendar.allowDelete ? '달력(지우기 켜짐)' : '달력');
+  if (cfg.mail) enabled.push(cfg.mail.allowSend ? '메일(보내기 허용)' : '메일');
+  if (cfg.calendar) enabled.push(cfg.calendar.allowDelete ? '캘린더(삭제 허용)' : '캘린더');
   if (cfg.maps) enabled.push('지도');
   if (cfg.search) enabled.push('장소 검색');
 
@@ -27,12 +27,12 @@ export function createServer(cfg: Config) {
     { name: 'naver-mcp', version: VERSION },
     {
       instructions: [
-        '네이버 메일 · 달력 · 지도 도구다. 시각은 따로 말이 없으면 ' + cfg.timeZone + ' 기준이다.',
-        cfg.mail && !cfg.mail.allowSend ? '메일은 보내지 못한다. 보낼 메일은 mail_create_draft로 임시보관함에 넣고 사용자에게 네이버 메일에서 보내라고 알린다.' : '',
-        cfg.mail?.allowSend ? 'mail_send는 받는 사람 · 제목 · 내용을 사용자에게 보여 주고 확인받은 뒤에만 쓴다.' : '',
-        cfg.calendar ? '일정을 고치거나 지우기 전에 calendar_get_event로 읽고 그 etag를 넘긴다.' : '',
-        !enabled.length ? '켜진 기능이 없다. naver_mcp_check로 무엇을 설정해야 하는지 사용자에게 알린다.' : '',
-        '설정이 안 되거나 오류가 나면 naver_mcp_check로 점검한다.',
+        '네이버 메일 · 캘린더 · 지도 도구예요. 시각은 따로 말이 없으면 ' + cfg.timeZone + ' 기준이에요.',
+        cfg.mail && !cfg.mail.allowSend ? '메일은 보낼 수 없어요. 보낼 메일은 mail_create_draft로 임시보관함에 임시저장하고, 사용자에게 네이버 메일에서 보내 달라고 알려 주세요.' : '',
+        cfg.mail?.allowSend ? 'mail_send는 받는 사람과 제목, 내용을 사용자에게 보여 주고 확인받은 뒤에만 써요.' : '',
+        cfg.calendar ? '일정을 수정하거나 삭제하기 전에 calendar_get_event로 읽고 그 etag를 넘겨요.' : '',
+        !enabled.length ? '켜진 기능이 없어요. naver_mcp_check로 무엇을 설정해야 하는지 사용자에게 알려 주세요.' : '',
+        '설정이 안 되거나 오류가 나면 naver_mcp_check로 점검해요.',
       ].filter(Boolean).join('\n'),
     },
   );
@@ -52,7 +52,7 @@ export function createServer(cfg: Config) {
   registerMapTools(server, map);
   if (cal && cfg.maps) registerDepartureTool(server, cal, map, cfg.timeZone, cfg.home);
 
-  // 연결 점검은 열쇠가 없어도 늘 나온다 (무엇을 설정해야 하는지 알려 주는 도구라서)
+  // 연결 점검은 인증 정보가 없어도 늘 나온다 (무엇을 설정해야 하는지 알려 주는 도구라서)
   registerCheckTool(server, cfg);
 
   return { server, enabled };
@@ -61,9 +61,9 @@ export function createServer(cfg: Config) {
 const HELP = `naver-mcp ${VERSION}
 
   naver-mcp           MCP 서버 실행 (stdio)
-  naver-mcp setup     설치 마법사 — 열쇠 입력 · 연결 점검 · Claude Code/데스크톱에 넣기
+  naver-mcp setup     설치 마법사: 인증 정보 입력, 연결 점검, Claude Code나 데스크톱에 설정 넣기
   naver-mcp check     지금 환경 변수로 연결 점검
-  naver-mcp --version 판 번호`;
+  naver-mcp --version 버전 보기`;
 
 async function main() {
   const [cmd, ...rest] = process.argv.slice(2);
@@ -80,11 +80,11 @@ async function main() {
     process.exitCode = items.some((x) => x.status === 'fail') ? 1 : 0;
     return;
   }
-  if (cmd) { process.stderr.write(`알 수 없는 명령이야: ${cmd}\n\n${HELP}\n`); process.exitCode = 2; return; }
+  if (cmd) { process.stderr.write(`알 수 없는 명령이에요: ${cmd}\n\n${HELP}\n`); process.exitCode = 2; return; }
   const cfg = loadConfig();
   const { server, enabled } = createServer(cfg);
   await server.connect(new StdioServerTransport());
-  log(`v${VERSION} 시작 — 켜진 기능: ${enabled.length ? enabled.join(' · ') : '없음 (naver_mcp_check로 확인해 줘)'}`);
+  log(`v${VERSION} 시작 · 켜진 기능: ${enabled.length ? enabled.join(' · ') : '없음 (naver_mcp_check로 확인해 주세요)'}`);
 }
 
 main().catch((err) => {

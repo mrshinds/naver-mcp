@@ -69,12 +69,12 @@ test('네이버 칸이 비어 넘어와도(글자 그대로) 서버는 연결 �
     assert.deepEqual(await s.tools(), ['naver_mcp_check']);
     const r = await s.client.callTool({ name: 'naver_mcp_check', arguments: {} });
     const text = r.content[0].text;
-    assert.match(text, /켜진 기능이 없어/);
+    assert.match(text, /켜진 기능이 없어요/);
     assert.match(text, /애플리케이션 비밀번호/);
   } finally { await s.close(); }
 });
 
-test('아이디 · 비밀번호만 넣고 설치 → 메일 · 달력 켜짐, 보내기 · 지우기는 꺼짐', async () => {
+test('아이디 · 비밀번호만 넣고 설치 → 메일 · 캘린더 켜짐, 보내기 · 삭제는 꺼짐', async () => {
   const s = await launch({ naver_id: USER, naver_app_password: PASS }, FAKE_ENDPOINTS());
   try {
     const t = await s.tools();
@@ -87,10 +87,10 @@ test('아이디 · 비밀번호만 넣고 설치 → 메일 · 달력 켜짐, �
     assert.match(att.description, /5MB 이하/, '빈 칸을 폴더로 쓰지 않음');
     const r = await s.client.callTool({ name: 'naver_mcp_check', arguments: {} });
     const text = r.content[0].text;
-    assert.match(text, /✅ 메일/);
-    assert.match(text, /✅ 달력 — 캘린더 3개 \(읽기 전용 1개\)/);
-    assert.match(text, /⏸ 메일 보내기/);
-    assert.match(text, /⏸ 지도/);
+    assert.match(text, /^메일\s+정상\s+편지함/m);
+    assert.match(text, /^캘린더\s+정상\s+캘린더 3개 \(읽기 전용 1개\)/m);
+    assert.match(text, /^메일 보내기\s+꺼짐/m);
+    assert.match(text, /^지도\s+꺼짐/m);
     assert.ok(!text.includes(PASS));
   } finally { await s.close(); }
 });
@@ -108,7 +108,7 @@ test('비밀번호가 틀리면 점검이 어디서 고칠지 알려 줌', async
   try {
     const r = await s.client.callTool({ name: 'naver_mcp_check', arguments: {} });
     const text = r.content[0].text;
-    assert.match(text, /^연결 점검: 고칠 것 2개/);
+    assert.match(text, /^연결 점검 결과: 오류 2개를 고쳐야 해요\./);
     assert.match(text, /IMAP\/SMTP 사용/);
     assert.ok(!text.includes('wrong-secret-value'));
   } finally { await s.close(); }

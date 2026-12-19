@@ -13,7 +13,7 @@ const MUTANTS = [
     from: 'if (mail.allowSend) {',
     to: 'if (true) {',
     alsoFile: 'src/mail/service.ts',
-    alsoFrom: "if (!this.cfg.allowSend) throw new ToolError('DISABLED', '보내기가 꺼져 있어');",
+    alsoFrom: "if (!this.cfg.allowSend) throw new ToolError('DISABLED', '메일 보내기가 꺼져 있어요. 설정에서 「메일 바로 보내기 허용」을 켜면 보낼 수 있어요.');",
     alsoTo: '',
     test: 'test/mail.test.mjs',
   },
@@ -52,6 +52,20 @@ const MUTANTS = [
     from: "const folders = [...new Set([folder, ...pickable.filter((f) => !skip(f)).map((f) => f.path)])];",
     to: "const sentBox = await this.special(c, '\\\\Sent', null); const folders = [...new Set([folder, 'INBOX', ...(sentBox ? [sentBox] : [])])]; void skip;",
     test: 'test/mail.test.mjs',
+  },
+  {
+    name: '7. 연결 점검에 상태 이모지를 되살린 사본',
+    file: 'src/check.ts',
+    from: "export const STATUS_LABEL: Record<Status, string> = { ok: '정상', off: '꺼짐', warn: '확인 필요', fail: '오류' };",
+    to: "export const STATUS_LABEL: Record<Status, string> = { ok: '✅ 정상', off: '⏸ 꺼짐', warn: '⚠️ 확인 필요', fail: '❌ 오류' };",
+    test: 'test/writing.test.mjs',
+  },
+  {
+    name: '8. 오류 메시지를 반말로 되돌린 사본',
+    file: 'src/mail/service.ts',
+    from: "'그 메일을 찾지 못했어요'",
+    to: "'그 메일을 찾지 못했어'",
+    test: 'test/writing.test.mjs',
   },
 ];
 

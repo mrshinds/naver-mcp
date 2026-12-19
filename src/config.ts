@@ -1,4 +1,4 @@
-// 설정은 환경 변수로만 받는다. 열쇠가 있는 기능만 켜진다.
+// 설정은 환경 변수로만 받는다. 인증 정보가 있는 기능만 켜진다.
 
 export interface Config {
   timeZone: string;

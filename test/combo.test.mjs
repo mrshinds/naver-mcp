@@ -25,7 +25,7 @@ test('일정 → 이동 시간 → 출발 시각', async () => {
     assert.equal(r.isError, false, r.text);
     // 10:00 시작 - 자동차 25분 - 여유 10분 = 09:25
     assert.equal(r.data.leaveBy, '2026-12-20T09:25:00+09:00');
-    assert.match(r.data.message, /^09:25에는 나서야 해/);
+    assert.match(r.data.message, /^09:25에는 나서야 해요/);
     assert.equal(r.data.drive.durationMin, 25);
     assert.equal(r.data.destination.lat, 37.5);
     assert.ok(r.data.links.car.app && r.data.links.transit.app && r.data.links.walk.app);
@@ -40,7 +40,7 @@ test('장소가 비었거나 못 찾으면 추측하지 않음', async () => {
     const empty = await s.call('plan_departure', { eventId: 'cal-personal/noloc.ics' });
     assert.equal(empty.isError, false, empty.text);
     assert.equal(empty.data.status, 'PLACE_NOT_FOUND');
-    assert.match(empty.data.message, /^장소를 찾지 못했어/);
+    assert.match(empty.data.message, /^장소를 찾지 못했어요/);
     assert.equal(empty.data.leaveBy, undefined);
     const unknown = await s.call('plan_departure', { eventId: 'cal-personal/unknown.ics' });
     assert.equal(unknown.data.status, 'PLACE_NOT_FOUND');
@@ -74,6 +74,6 @@ test('출발지가 없으면 알려 줌', async () => {
   try {
     const r = await s.call('plan_departure', { eventId: 'cal-personal/single.ics' });
     assert.equal(r.isError, true);
-    assert.match(r.text, /NAVER_MCP_HOME/);
+    assert.match(r.text, /출발지가 없어요/);
   } finally { await s.close(); }
 });

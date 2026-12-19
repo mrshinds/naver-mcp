@@ -25,9 +25,9 @@ export function fail(err: unknown): CallToolResult {
 // 알 수 없는 오류는 종류만 남긴다(메시지에 서버 응답 · 내용이 섞일 수 있어서).
 function describeUnknown(err: unknown): string {
   const any = err as { code?: unknown; name?: unknown; responseCode?: unknown; authenticationFailed?: unknown };
-  if (any?.authenticationFailed) return '네이버 로그인에 실패했어. 아이디 · 애플리케이션 비밀번호와 메일 환경설정의 IMAP/SMTP 사용 여부를 확인해 줘';
+  if (any?.authenticationFailed) return '네이버 로그인에 실패했어요. 아이디와 애플리케이션 비밀번호, 메일 환경설정의 IMAP/SMTP 사용 여부를 확인해 주세요.';
   const code = typeof any?.code === 'string' ? any.code : typeof any?.name === 'string' ? any.name : 'Error';
-  return `처리 중 오류가 났어 (${code})`;
+  return `처리하는 중에 오류가 생겼어요 (${code})`;
 }
 
 export async function run(fn: () => Promise<CallToolResult>): Promise<CallToolResult> {

@@ -39,8 +39,8 @@ function runSetup(answers, args = []) {
 test('마법사 → 점검 통과 → 설정 JSON', async () => {
   const r = await runSetup([USER, PASS, '', '', '', '', '가상시 예시길 22', 'n', 'n'], ['--client', 'json']);
   assert.equal(r.code, 0, r.out);
-  assert.match(r.out, /✅ 메일/);
-  assert.match(r.out, /✅ 달력/);
+  assert.match(r.out, /^메일\s+정상/m);
+  assert.match(r.out, /^캘린더\s+정상/m);
   const json = JSON.parse(r.out.slice(r.out.indexOf('{\n  "mcpServers"')));
   assert.deepEqual(json.mcpServers.naver.args, ['-y', 'naver-mcp']);
   assert.equal(json.mcpServers.naver.env.NAVER_ID, USER);
@@ -59,15 +59,15 @@ test('마법사 → Claude 데스크톱 설정에 넣기 · 기존 설정은 남
   assert.equal(cfg.theme, 'dark');
   assert.equal(cfg.mcpServers.other.command, 'x');
   assert.equal(cfg.mcpServers.naver.env.NAVER_MCP_ALLOW_SEND, 'true');
-  assert.match(r.out, /✅ 메일 보내기 — 켜짐/);
+  assert.match(r.out, /^메일 보내기\s+정상\s+보낼 때마다 확인을 받아요/m);
   assert.ok(readdirSync(dir).some((f) => f.includes('.bak-')), '백업 파일');
 });
 
 test('점검이 실패하면 묻고, 아니라고 하면 설정을 넣지 않음', async () => {
   const r = await runSetup([USER, 'wrong-secret-value', '', '', '', '', '', 'n', 'n', 'n'], ['--client', 'json']);
   assert.equal(r.code, 1);
-  assert.match(r.out, /고칠 것 2개/);
-  assert.match(r.out, /설정을 넣지 않고 끝냈어/);
+  assert.match(r.out, /오류 2개를 고쳐야 해요/);
+  assert.match(r.out, /설정을 넣지 않고 마쳤어요/);
   assert.ok(!r.out.includes('"mcpServers"'));
   assert.ok(!r.out.includes('wrong-secret-value'), '틀린 비밀번호도 화면에 다시 안 나옴');
 });

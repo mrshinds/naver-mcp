@@ -1,10 +1,10 @@
 {
   "manifest_version": "0.3",
   "name": "naver-mcp",
-  "display_name": "네이버 메일 · 달력 · 지도 (naver-mcp)",
+  "display_name": "네이버 메일 · 캘린더 · 지도",
   "version": "0.0.0",
-  "description": "네이버 메일 · 달력 · 지도를 한곳에서 — 일정 장소까지 몇 시에 나가야 하는지도 알려 줘요",
-  "long_description": "네이버 메일을 찾아 읽고 초안을 만들고, 네이버 캘린더 일정을 보고 만들고 고치고, 네이버 지도로 주소 · 장소 · 자동차 길을 찾습니다. 「내일 회의 몇 시에 나가야 해?」처럼 일정과 지도를 묶어 출발 시각도 알려 줍니다.\n\n- 쓰려는 기능의 열쇠만 넣으면 그 기능만 켜집니다.\n- 메일 보내기와 일정 지우기는 기본값이 꺼져 있습니다.\n- 설치한 뒤 「연결 점검해 줘」라고 하면 설정이 맞는지 기능마다 확인합니다.\n\n네이버와 관계없는 비공식 프로젝트입니다.",
+  "description": "네이버 메일과 캘린더, 지도를 Claude에서 함께 써요. 일정 장소까지 몇 시에 나서야 하는지도 알려 줘요.",
+  "long_description": "Claude에서 네이버 메일을 찾아 읽고 임시저장할 수 있어요. 네이버 캘린더 일정을 보고 만들고 수정할 수 있어요. 네이버 지도로 주소와 장소, 자동차 길을 찾을 수 있어요.\n\n「내일 회의 몇 시에 나가야 해?」라고 물으면 일정 장소까지 걸리는 시간을 구해 나설 시각을 알려 줘요.\n\n- 인증 정보를 넣은 기능만 켜져요.\n- 메일 바로 보내기와 일정 삭제는 처음에 꺼져 있어요.\n- 설치한 뒤 「연결 점검해 줘」라고 하면 기능마다 설정이 맞는지 확인해요.\n\n네이버가 만든 프로그램이 아니에요. 개인이 만든 오픈소스예요.",
   "author": {
     "name": "mrshinds",
     "url": "https://github.com/mrshinds"
@@ -57,78 +57,78 @@
     "naver_id": {
       "type": "string",
       "title": "네이버 아이디",
-      "description": "메일 · 달력에 씁니다. @naver.com은 빼고 넣어도 됩니다.",
+      "description": "메일과 캘린더에 써요. @naver.com은 빼고 넣어도 돼요.",
       "required": true
     },
     "naver_app_password": {
       "type": "string",
-      "title": "네이버 애플리케이션 비밀번호",
-      "description": "평소 로그인 비밀번호가 아닙니다. 네이버 → 내정보 → 보안설정 → 2단계 인증 → 애플리케이션 비밀번호 관리에서 만듭니다. 메일은 네이버 메일 환경설정에서 IMAP/SMTP 사용도 켜 주세요.",
+      "title": "애플리케이션 비밀번호",
+      "description": "평소 로그인 비밀번호와 달라요. 네이버 내정보 > 보안설정 > 2단계 인증 > 애플리케이션 비밀번호 관리에서 만들어요. 메일을 쓰려면 네이버 메일 환경설정 > POP3/IMAP 설정에서 IMAP/SMTP 사용도 켜 주세요.",
       "sensitive": true,
       "required": true
     },
     "maps_client_id": {
       "type": "string",
-      "title": "지도: Maps Client ID",
-      "description": "주소 ↔ 좌표 · 자동차 길에 씁니다. 네이버 클라우드 콘솔 → Maps → Application에서 만듭니다.",
+      "title": "지도 Client ID",
+      "description": "주소 찾기와 자동차 길찾기에 써요. 네이버 클라우드 콘솔 Maps > Application에서 만들어요.",
       "required": false,
       "default": ""
     },
     "maps_client_secret": {
       "type": "string",
-      "title": "지도: Maps Client Secret",
+      "title": "지도 Client Secret",
       "sensitive": true,
       "required": false,
       "default": "",
-      "description": "Maps Client ID와 같은 Application의 Secret입니다."
+      "description": "지도 Client ID와 같은 Application의 Client Secret이에요."
     },
     "hub_client_id": {
       "type": "string",
-      "title": "장소 검색: API HUB Client ID",
-      "description": "가게 · 건물 이름으로 장소를 찾을 때 씁니다. 네이버 클라우드 콘솔 → NAVER API HUB → Application에서 만듭니다.",
+      "title": "장소 검색 Client ID",
+      "description": "가게나 건물 이름으로 장소를 찾을 때 써요. 네이버 클라우드 콘솔 NAVER API HUB > Application에서 만들어요.",
       "required": false,
       "default": ""
     },
     "hub_client_secret": {
       "type": "string",
-      "title": "장소 검색: API HUB Client Secret",
+      "title": "장소 검색 Client Secret",
       "sensitive": true,
       "required": false,
       "default": "",
-      "description": "API HUB Client ID와 같은 Application의 Secret입니다."
+      "description": "장소 검색 Client ID와 같은 Application의 Client Secret이에요."
     },
     "home": {
       "type": "string",
-      "title": "출발지(집) 주소",
-      "description": "「몇 시에 나가야 해?」라고 물을 때 기본 출발지입니다. 비워 두면 물을 때마다 출발지를 말하면 됩니다.",
+      "title": "출발지 주소",
+      "description": "「몇 시에 나가야 해?」라고 물을 때 출발지로 써요. 비워 두면 물을 때마다 출발지를 알려 주면 돼요.",
       "required": false,
       "default": ""
     },
     "allow_send": {
       "type": "boolean",
       "title": "메일 바로 보내기 허용",
-      "description": "끄면(기본값) 보낼 메일을 임시보관함에 초안으로만 넣습니다. 켜도 보낼 때마다 확인을 받습니다.",
+      "description": "끄면 보낼 메일을 임시보관함에 임시저장만 해요. 켜도 보낼 때마다 확인을 받아요.",
       "required": false,
       "default": false
     },
     "allow_delete": {
       "type": "boolean",
-      "title": "일정 지우기 허용",
-      "description": "끄면(기본값) 일정을 지우는 기능이 나오지 않습니다.",
+      "title": "일정 삭제 허용",
+      "description": "끄면 일정을 삭제하는 기능이 나오지 않아요.",
       "required": false,
       "default": false
     },
     "download_dir": {
       "type": "directory",
-      "title": "첨부 저장 폴더",
-      "description": "정해 두면 메일 첨부를 이 폴더에 저장합니다. 비워 두면 5MB까지 대화로 바로 받습니다.",
+      "title": "첨부파일 저장 폴더",
+      "description": "정해 두면 메일 첨부파일을 이 폴더에 저장해요. 비워 두면 5MB까지는 대화로 바로 받아요.",
       "required": false
     }
   },
   "tools": [
     {
       "name": "naver_mcp_check",
-      "description": "연결 점검 — 켜진 기능 · 고칠 곳"
+      "description": "연결 점검하기"
     },
     {
       "name": "mail_search",
@@ -140,35 +140,35 @@
     },
     {
       "name": "mail_thread",
-      "description": "대화 묶음 보기 (모든 편지함)"
+      "description": "대화 모아 보기"
     },
     {
       "name": "mail_list_folders",
-      "description": "편지함 목록"
+      "description": "편지함 보기"
     },
     {
       "name": "mail_get_attachment",
-      "description": "첨부 받기"
+      "description": "첨부파일 받기"
     },
     {
       "name": "mail_create_draft",
-      "description": "초안 만들기(보내지 않음)"
+      "description": "임시저장하기 (보내지 않아요)"
     },
     {
       "name": "mail_send",
-      "description": "메일 보내기(허용했을 때만)"
+      "description": "메일 보내기 (허용했을 때만)"
     },
     {
       "name": "calendar_list",
-      "description": "캘린더 목록"
+      "description": "캘린더 보기"
     },
     {
       "name": "calendar_events",
-      "description": "기간별 일정(반복 · 음력 펼침)"
+      "description": "일정 보기 (반복 · 음력 일정 포함)"
     },
     {
       "name": "calendar_get_event",
-      "description": "일정 하나"
+      "description": "일정 자세히 보기"
     },
     {
       "name": "calendar_create_event",
@@ -176,35 +176,35 @@
     },
     {
       "name": "calendar_update_event",
-      "description": "일정 고치기"
+      "description": "일정 수정하기"
     },
     {
       "name": "calendar_delete_event",
-      "description": "일정 지우기(허용했을 때만)"
+      "description": "일정 삭제하기 (허용했을 때만)"
     },
     {
       "name": "map_geocode",
-      "description": "주소 → 좌표"
+      "description": "주소로 위치 찾기"
     },
     {
       "name": "map_reverse_geocode",
-      "description": "좌표 → 주소"
+      "description": "위치로 주소 찾기"
     },
     {
       "name": "map_driving_route",
-      "description": "자동차 길 · 소요 시간"
+      "description": "자동차 길찾기"
     },
     {
       "name": "place_search",
-      "description": "장소 이름 검색"
+      "description": "장소 찾기"
     },
     {
       "name": "map_route_links",
-      "description": "네이버 지도 길찾기 링크"
+      "description": "길찾기 링크 만들기"
     },
     {
       "name": "plan_departure",
-      "description": "일정 → 출발 시각"
+      "description": "출발 시각 알아보기"
     }
   ],
   "tools_generated": true,

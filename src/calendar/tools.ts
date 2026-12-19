@@ -20,7 +20,7 @@ const fileOf = (href: string) => {
 
 export function splitEventId(eventId: string): { calKey: string; file: string } {
   const i = eventId.indexOf('/');
-  if (i <= 0 || i === eventId.length - 1) throw new ToolError('BAD_INPUT', 'eventId 형식이 아니야 (calendar_events가 준 eventId를 그대로 줘)');
+  if (i <= 0 || i === eventId.length - 1) throw new ToolError('BAD_INPUT', 'eventId 꼴이 맞지 않아요. calendar_events가 돌려준 eventId를 그대로 넣어 주세요.');
   return { calKey: eventId.slice(0, i), file: eventId.slice(i + 1) };
 }
 
@@ -35,15 +35,15 @@ export class CalendarService {
   async calendarByKey(key: string): Promise<Calendar> {
     const cals = await this.dav.listCalendars();
     const c = cals.find((x) => x.key === key);
-    if (!c) throw new ToolError('NOT_FOUND', '그 eventId의 캘린더가 없어');
+    if (!c) throw new ToolError('NOT_FOUND', '그 eventId의 캘린더가 없어요');
     return c;
   }
 
   async events(opts: { calendar?: string; start: string; end: string; limit: number }): Promise<{ events: EventRow[]; truncated: boolean }> {
     const startMs = toUtcMs(opts.start, this.tz);
     const endMs = toUtcMs(opts.end, this.tz, { endOfDay: true });
-    if (endMs <= startMs) throw new ToolError('BAD_INPUT', '끝이 시작보다 빨라');
-    if (endMs - startMs > 400 * 86400000) throw new ToolError('BAD_INPUT', '한 번에 400일까지만 볼 수 있어');
+    if (endMs <= startMs) throw new ToolError('BAD_INPUT', '끝나는 시각이 시작 시각보다 빨라요');
+    if (endMs - startMs > 400 * 86400000) throw new ToolError('BAD_INPUT', '한 번에 400일까지만 볼 수 있어요');
     const cals = opts.calendar ? [await this.dav.findCalendar(opts.calendar)] : (await this.dav.listCalendars()).filter((c) => !c.components.length || c.components.includes('VEVENT'));
     const rows: (EventRow & { _s: number })[] = [];
     for (const cal of cals) {
@@ -89,15 +89,15 @@ export class CalendarService {
     const ex = expandResource(res.ics, { windowStartMs: from, windowEndMs: to });
     const views = ex.instances.map((i) => viewOf(i, ex.master, this.tz)).sort((a, b) => a.startMs - b.startMs);
     const pick = date ? views[0] : views.find((v) => v.endMs >= now) || views[0];
-    if (!pick) throw new ToolError('NOT_FOUND', date ? '그날에는 이 일정이 없어' : '앞으로 남은 이 일정이 없어');
+    if (!pick) throw new ToolError('NOT_FOUND', date ? '그날에는 이 일정이 없어요' : '앞으로 남은 이 일정이 없어요');
     return { cal, view: pick, recurring: ex.recurring };
   }
 }
 
 export function registerCalendarTools(server: McpServer, svc: CalendarService, tz: string) {
   server.registerTool('calendar_list', {
-    title: '네이버 캘린더 목록',
-    description: '네이버 캘린더 목록을 돌려준다. readOnly가 true인 캘린더(구독 캘린더 등)에는 일정을 넣거나 고칠 수 없다.',
+    title: '캘린더 보기',
+    description: '네이버 캘린더 목록을 알려 줘요. readOnly가 true인 캘린더(구독 캘린더 등)에는 일정을 만들거나 수정할 수 없어요.',
     inputSchema: {},
     annotations: { readOnlyHint: true, openWorldHint: true },
   }, async () => run(async () => {
@@ -114,13 +114,13 @@ export function registerCalendarTools(server: McpServer, svc: CalendarService, t
   }));
 
   server.registerTool('calendar_events', {
-    title: '기간별 일정',
-    description: `기간 안의 일정을 날짜순으로 돌려준다. 반복 일정(음력 기념일 포함)은 날짜별로 펼친다. 날짜는 YYYY-MM-DD, 시각은 YYYY-MM-DDTHH:mm(${tz} 기준) 또는 시간대 포함 ISO 형식. 종일 일정의 end는 마지막 날(포함)이다.`,
+    title: '일정 보기',
+    description: `정한 기간에 든 일정을 날짜순으로 알려 줘요. 반복 일정(음력 기념일 포함)은 날짜마다 펼쳐 보여 줘요. 날짜는 YYYY-MM-DD, 시각은 YYYY-MM-DDTHH:mm(${tz} 기준)이나 시간대가 붙은 ISO 꼴로 써요. 종일 일정의 end는 마지막 날이에요(그날 포함).`,
     inputSchema: {
-      start: z.string().optional().describe('시작 날짜 또는 시각 (기본: 오늘)'),
-      end: z.string().optional().describe('끝 날짜(포함) 또는 시각 (기본: 시작 + 6일)'),
-      calendar: z.string().optional().describe('캘린더 이름이나 key (비우면 전체)'),
-      limit: z.number().int().min(1).max(1000).optional().describe('최대 개수 (기본 200)'),
+      start: z.string().optional().describe('시작 날짜나 시각 (기본값 오늘)'),
+      end: z.string().optional().describe('끝 날짜(그날 포함)나 시각 (기본값 시작일부터 6일 뒤)'),
+      calendar: z.string().optional().describe('캘린더 이름이나 key (비우면 모든 캘린더)'),
+      limit: z.number().int().min(1).max(1000).optional().describe('최대 개수 (기본값 200)'),
     },
     annotations: { readOnlyHint: true, openWorldHint: true },
   }, async (a) => run(async () => {
@@ -131,9 +131,9 @@ export function registerCalendarTools(server: McpServer, svc: CalendarService, t
   }));
 
   server.registerTool('calendar_get_event', {
-    title: '일정 하나',
-    description: '일정 하나의 전체 내용과 etag를 돌려준다. 고치거나 지우기 전에 읽어 두면 그사이 바뀐 일정을 덮지 않는다.',
-    inputSchema: { eventId: z.string().describe('calendar_events가 준 eventId') },
+    title: '일정 자세히 보기',
+    description: '일정 하나의 모든 내용과 etag를 알려 줘요. 수정하거나 삭제하기 전에 읽어 두면 그사이 바뀐 일정을 덮어쓰지 않아요.',
+    inputSchema: { eventId: z.string().describe('calendar_events가 돌려준 eventId') },
     annotations: { readOnlyHint: true, openWorldHint: true },
   }, async (a) => run(async () => {
     const { cal, res } = await svc.get(a.eventId);
@@ -158,7 +158,7 @@ export function registerCalendarTools(server: McpServer, svc: CalendarService, t
 
   server.registerTool('calendar_create_event', {
     title: '일정 만들기',
-    description: `네이버 캘린더에 일정을 만든다. 시각은 YYYY-MM-DDTHH:mm(${tz} 기준). 종일 일정은 allDay=true에 YYYY-MM-DD, end는 마지막 날(포함). end를 비우면 1시간(종일은 하루).`,
+    description: `네이버 캘린더에 일정을 만들어요. 시각은 YYYY-MM-DDTHH:mm(${tz} 기준)으로 써요. 종일 일정은 allDay=true에 YYYY-MM-DD로 쓰고, end는 마지막 날(그날 포함)이에요. end를 비우면 1시간(종일 일정은 하루)으로 만들어요.`,
     inputSchema: {
       calendar: z.string().describe('캘린더 이름이나 key'),
       title: z.string().min(1),
@@ -171,8 +171,8 @@ export function registerCalendarTools(server: McpServer, svc: CalendarService, t
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   }, async (a) => run(async () => {
     const cal = await svc.dav.findCalendar(a.calendar);
-    if (cal.writable === false) throw new ToolError('READ_ONLY', '읽기 전용 캘린더라 일정을 넣을 수 없어');
-    if (cal.components.length && !cal.components.includes('VEVENT')) throw new ToolError('UNSUPPORTED', '이 캘린더는 일정을 받지 않아');
+    if (cal.writable === false) throw new ToolError('READ_ONLY', '읽기 전용 캘린더라 일정을 만들 수 없어요');
+    if (cal.components.length && !cal.components.includes('VEVENT')) throw new ToolError('UNSUPPORTED', '이 캘린더에는 일정을 만들 수 없어요');
     const { uid, ics } = buildNewIcs({ title: a.title, start: a.start, end: a.end, allDay: a.allDay, location: a.location, description: a.description }, tz);
     // 네이버는 PUT한 주소가 아니라 「UID.ics」 자리에 일정을 둔다(2026-12-18 실측) → 처음부터 그 이름으로 만든다
     const file = `${uid}.ics`;
@@ -181,11 +181,11 @@ export function registerCalendarTools(server: McpServer, svc: CalendarService, t
   }));
 
   server.registerTool('calendar_update_event', {
-    title: '일정 고치기',
-    description: '일정의 제목 · 시각 · 장소 · 메모를 고친다. 준 항목만 바뀐다(빈 문자열은 지움). etag를 주면 그 뒤로 바뀐 일정은 고치지 않는다. 반복 일정은 날짜 · 시각을 바꾸지 않는다.',
+    title: '일정 수정하기',
+    description: '일정의 제목, 시각, 장소, 메모를 수정해요. 넣은 항목만 바뀌고, 빈 문자열을 넣으면 그 항목을 비워요. etag를 넣으면 그 뒤로 바뀐 일정은 수정하지 않아요. 반복 일정은 날짜와 시각을 바꾸지 않아요.',
     inputSchema: {
       eventId: z.string(),
-      etag: z.string().optional().describe('calendar_get_event가 준 etag'),
+      etag: z.string().optional().describe('calendar_get_event가 돌려준 etag'),
       title: z.string().optional(),
       start: z.string().optional(),
       end: z.string().optional(),
@@ -196,9 +196,9 @@ export function registerCalendarTools(server: McpServer, svc: CalendarService, t
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, async (a) => run(async () => {
     const { cal, res } = await svc.get(a.eventId);
-    if (cal.writable === false) throw new ToolError('READ_ONLY', '읽기 전용 캘린더라 고칠 수 없어');
-    if (!res.etag) throw new ToolError('NO_ETAG', '서버가 etag를 주지 않아 안전하게 고칠 수 없어');
-    if (a.etag && a.etag !== res.etag) throw new ToolError('CONFLICT', '그사이 일정이 바뀌었어. calendar_get_event로 다시 읽은 뒤 고쳐 줘');
+    if (cal.writable === false) throw new ToolError('READ_ONLY', '읽기 전용 캘린더라 수정할 수 없어요');
+    if (!res.etag) throw new ToolError('NO_ETAG', '서버가 etag를 주지 않아 안전하게 수정할 수 없어요');
+    if (a.etag && a.etag !== res.etag) throw new ToolError('CONFLICT', '그사이 일정이 바뀌었어요. calendar_get_event로 다시 읽은 뒤 수정해 주세요.');
     const next = applyUpdate(res.ics, { title: a.title, start: a.start, end: a.end, allDay: a.allDay, location: a.location, description: a.description }, tz);
     const r = await svc.dav.update(res.url, next, res.etag);
     return ok({ updated: true, eventId: a.eventId, etag: r.etag });
@@ -206,15 +206,15 @@ export function registerCalendarTools(server: McpServer, svc: CalendarService, t
 
   if (svc.allowDelete) {
     server.registerTool('calendar_delete_event', {
-      title: '일정 지우기',
-      description: '일정을 지운다(되돌릴 수 없음). 반복 일정이면 모든 날짜가 지워진다. etag를 주면 그 뒤로 바뀐 일정은 지우지 않는다.',
+      title: '일정 삭제하기',
+      description: '일정을 삭제해요. 삭제한 일정은 되돌릴 수 없어요. 반복 일정이면 모든 날짜가 삭제돼요. etag를 넣으면 그 뒤로 바뀐 일정은 삭제하지 않아요.',
       inputSchema: { eventId: z.string(), etag: z.string().optional() },
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     }, async (a) => run(async () => {
       const { cal, res } = await svc.get(a.eventId);
-      if (cal.writable === false) throw new ToolError('READ_ONLY', '읽기 전용 캘린더라 지울 수 없어');
-      if (!res.etag) throw new ToolError('NO_ETAG', '서버가 etag를 주지 않아 안전하게 지울 수 없어');
-      if (a.etag && a.etag !== res.etag) throw new ToolError('CONFLICT', '그사이 일정이 바뀌었어. 다시 확인한 뒤 지워 줘');
+      if (cal.writable === false) throw new ToolError('READ_ONLY', '읽기 전용 캘린더라 삭제할 수 없어요');
+      if (!res.etag) throw new ToolError('NO_ETAG', '서버가 etag를 주지 않아 안전하게 삭제할 수 없어요');
+      if (a.etag && a.etag !== res.etag) throw new ToolError('CONFLICT', '그사이 일정이 바뀌었어요. 다시 확인한 뒤 삭제해 주세요.');
       await svc.dav.remove(res.url, res.etag);
       return ok({ deleted: true, eventId: a.eventId });
     }));

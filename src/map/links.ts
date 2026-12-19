@@ -57,7 +57,7 @@ export function routeLinks(from: Point | null, to: Point, via: Point[] = []) {
   }
   // 앱 링크는 경유지를 5곳까지만 받는다 (2026-12-18 실측)
   if (via.length > APP_VIA_MAX) {
-    out.car.note = `앱 링크에는 경유지 ${via.length}곳 중 앞 ${APP_VIA_MAX}곳만 들어갔어. 나머지 경유지는 지도 앱에서 직접 더해 줘`;
+    out.car.note = `앱 링크에는 경유지 ${via.length}곳 중 앞 ${APP_VIA_MAX}곳만 들어갔어요. 나머지 경유지는 지도 앱에서 직접 추가해 주세요.`;
   }
   return out;
 }

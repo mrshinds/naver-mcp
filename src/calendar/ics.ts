@@ -90,7 +90,7 @@ export function parseIcs(ics: string): any {
     registerZones(comp);
     return comp;
   } catch {
-    throw new ToolError('BAD_ICS', '일정 데이터를 읽지 못했어 (형식 오류)');
+    throw new ToolError('BAD_ICS', '일정 데이터를 읽지 못했어요. 형식에 오류가 있어요.');
   }
 }
 
@@ -278,17 +278,17 @@ function makeTime(input: string, allDay: boolean, tz: string): any {
   let m = input.match(DATE_RE);
   if (allDay) {
     if (!m) m = input.slice(0, 10).match(DATE_RE);
-    if (!m) throw new ToolError('BAD_INPUT', '종일 일정의 날짜는 YYYY-MM-DD로 줘');
+    if (!m) throw new ToolError('BAD_INPUT', '종일 일정의 날짜는 YYYY-MM-DD 꼴로 넣어 주세요');
     return I.Time.fromData({ year: +m[1], month: +m[2], day: +m[3], isDate: true });
   }
-  if (m) throw new ToolError('BAD_INPUT', '시각이 없는 날짜야. 종일 일정이면 allDay를 true로 줘');
+  if (m) throw new ToolError('BAD_INPUT', '시각이 없는 날짜예요. 종일 일정이면 allDay를 true로 넣어 주세요');
   const z = input.match(ZONED_RE);
   if (z) {
     const t = I.Time.fromJSDate(new Date(input), true);
     return t;
   }
   const l = input.match(LOCAL_RE);
-  if (!l) throw new ToolError('BAD_INPUT', '시각은 YYYY-MM-DDTHH:mm 형식으로 줘');
+  if (!l) throw new ToolError('BAD_INPUT', '시각은 YYYY-MM-DDTHH:mm 꼴로 넣어 주세요');
   const [y, mo, d, h, mi, s] = [+l[1], +l[2], +l[3], +l[4], +l[5], +(l[6] || 0)];
   if (tz === 'Asia/Seoul') {
     return I.Time.fromData({ year: y, month: mo, day: d, hour: h, minute: mi, second: s, isDate: false }, I.TimezoneService.get('Asia/Seoul'));
@@ -328,7 +328,7 @@ export function buildNewIcs(f: Required<Pick<EventFields, 'title' | 'start'>> & 
     end = start.clone();
     end.adjust(allDay ? 1 : 0, allDay ? 0 : 1, 0, 0);
   }
-  if (epochMs(end) < epochMs(start)) throw new ToolError('BAD_INPUT', '끝이 시작보다 빨라');
+  if (epochMs(end) < epochMs(start)) throw new ToolError('BAD_INPUT', '끝나는 시각이 시작 시각보다 빨라요');
 
   const cal = new I.Component(['vcalendar', [], []]);
   cal.updatePropertyWithValue('prodid', '-//naver-mcp//KO');
@@ -353,11 +353,11 @@ export function buildNewIcs(f: Required<Pick<EventFields, 'title' | 'start'>> & 
 export function applyUpdate(ics: string, f: EventFields, tz: string): string {
   const comp = parseIcs(ics);
   const vevents = comp.getAllSubcomponents('vevent');
-  if (!vevents.length) throw new ToolError('BAD_ICS', '고칠 일정이 없어');
+  if (!vevents.length) throw new ToolError('BAD_ICS', '수정할 일정이 없어요');
   const master = vevents.find((v: any) => !v.hasProperty('recurrence-id')) || vevents[0];
   const recurring = master.hasProperty('rrule') || master.hasProperty('rdate') || vevents.length > 1;
   if ((f.start !== undefined || f.end !== undefined || f.allDay !== undefined) && recurring) {
-    throw new ToolError('UNSUPPORTED', '반복 일정의 날짜 · 시각은 여기서 바꾸지 않아 (예외 날짜가 꼬일 수 있어). 제목 · 장소 · 메모만 고칠 수 있어');
+    throw new ToolError('UNSUPPORTED', '반복 일정의 날짜와 시각은 여기서 바꿀 수 없어요. 예외 날짜가 꼬일 수 있어서예요. 제목과 장소, 메모만 수정할 수 있어요.');
   }
   const targets = recurring ? vevents : [master];
   for (const ev of targets) {
@@ -378,7 +378,7 @@ export function applyUpdate(ics: string, f: EventFields, tz: string): string {
       end = start.clone();
       end.addDuration(dur);
     }
-    if (epochMs(end) < epochMs(start)) throw new ToolError('BAD_INPUT', '끝이 시작보다 빨라');
+    if (epochMs(end) < epochMs(start)) throw new ToolError('BAD_INPUT', '끝나는 시각이 시작 시각보다 빨라요');
     if (!start.isDate && start.zone && start.zone.tzid === 'Asia/Seoul' && !comp.getAllSubcomponents('vtimezone').some((v: any) => v.getFirstPropertyValue('tzid') === 'Asia/Seoul')) {
       comp.addSubcomponent(new I.Component(I.parse(SEOUL_VTIMEZONE)).getFirstSubcomponent('vtimezone'));
     }
@@ -407,7 +407,7 @@ export function toUtcMs(input: string, tz: string, { endOfDay = false } = {}): n
   }
   const l = input.match(LOCAL_RE);
   if (l) return zonedToUtc(+l[1], +l[2], +l[3], +l[4], +l[5], +(l[6] || 0), tz);
-  throw new ToolError('BAD_INPUT', '날짜는 YYYY-MM-DD, 시각은 YYYY-MM-DDTHH:mm 형식으로 줘');
+  throw new ToolError('BAD_INPUT', '날짜는 YYYY-MM-DD, 시각은 YYYY-MM-DDTHH:mm 꼴로 넣어 주세요');
 }
 
 export function todayIn(tz: string): string {

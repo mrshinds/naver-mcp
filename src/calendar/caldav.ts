@@ -63,11 +63,11 @@ export class NaverCalDAV {
       res = await this.fetchImpl(url, { method, headers, body, redirect: 'follow', signal: AbortSignal.timeout(this.timeoutMs) });
     } catch (err) {
       const e = err as { cause?: { code?: string }; name?: string };
-      throw new ToolError('NAVER_NETWORK', `네이버 캘린더 서버에 닿지 못했어 (${e?.cause?.code || e?.name || 'error'})`);
+      throw new ToolError('NAVER_NETWORK', `네이버 캘린더 서버에 연결하지 못했어요 (${e?.cause?.code || e?.name || 'error'})`);
     }
     const text = await res.text();
     if (res.status === 401 || res.status === 403) {
-      throw new ToolError('NAVER_AUTH', `네이버 캘린더 로그인 실패 (${res.status}) — 아이디나 애플리케이션 비밀번호를 확인해 줘`);
+      throw new ToolError('NAVER_AUTH', `네이버 캘린더 로그인에 실패했어요 (${res.status}). 아이디와 애플리케이션 비밀번호를 확인해 주세요.`);
     }
     return { status: res.status, url: res.url || url, text, etag: res.headers.get('etag') };
   }
@@ -86,13 +86,13 @@ export class NaverCalDAV {
       return out;
     };
     const root = await this.request('PROPFIND', this.base + '/', { depth: 0, body: PF_PRINCIPAL });
-    if (root.status !== 207) throw new ToolError('NAVER_HTTP', `캘린더 주소 찾기 실패 (${root.status})`);
+    if (root.status !== 207) throw new ToolError('NAVER_HTTP', `캘린더 주소를 찾지 못했어요 (${root.status})`);
     let { principal, home } = find(root);
     if (!home && principal) {
       const pr = await this.request('PROPFIND', principal, { depth: 0, body: PF_HOME });
       if (pr.status === 207) home = find(pr).home;
     }
-    if (!home) throw new ToolError('NAVER_DISCOVERY', '캘린더 홈 주소를 찾지 못했어');
+    if (!home) throw new ToolError('NAVER_DISCOVERY', '캘린더 홈 주소를 찾지 못했어요');
     this.home = home;
     return home;
   }
@@ -101,7 +101,7 @@ export class NaverCalDAV {
     if (this.calendars && !fresh) return this.calendars;
     const home = await this.discoverHome();
     const r = await this.request('PROPFIND', home, { depth: 1, body: PF_CALENDARS });
-    if (r.status !== 207) throw new ToolError('NAVER_HTTP', `캘린더 목록 실패 (${r.status})`);
+    if (r.status !== 207) throw new ToolError('NAVER_HTTP', `캘린더 목록을 받지 못했어요 (${r.status})`);
     const out: Calendar[] = [];
     for (const resp of responses(r.text)) {
       if (!resp.href) continue;
@@ -130,7 +130,7 @@ export class NaverCalDAV {
   async findCalendar(ref: string): Promise<Calendar> {
     const cals = await this.listCalendars();
     const c = cals.find((x) => x.key === ref) || cals.find((x) => x.name === ref) || cals.find((x) => x.name.toLowerCase() === ref.toLowerCase());
-    if (!c) throw new ToolError('NOT_FOUND', '그 이름의 캘린더가 없어. calendar_list로 이름이나 key를 확인해 줘');
+    if (!c) throw new ToolError('NOT_FOUND', '그런 이름의 캘린더가 없어요. calendar_list로 캘린더 이름이나 key를 확인해 주세요.');
     return c;
   }
 
@@ -139,7 +139,7 @@ export class NaverCalDAV {
     const range = window ? `<C:time-range start="${icsUtc(window.startMs)}" end="${icsUtc(window.endMs)}"/>` : '';
     const q = XML_HEAD + `<C:calendar-query xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:prop><D:getetag/><C:calendar-data/></D:prop><C:filter><C:comp-filter name="VCALENDAR"><C:comp-filter name="${component}">${range}</C:comp-filter></C:comp-filter></C:filter></C:calendar-query>`;
     const r = await this.request('REPORT', cal.url, { depth: 1, body: q });
-    if (r.status !== 207) throw new ToolError('NAVER_HTTP', `일정 조회 실패 (${r.status})`);
+    if (r.status !== 207) throw new ToolError('NAVER_HTTP', `일정을 불러오지 못했어요 (${r.status})`);
     const found = new Map<string, Resource>();
     const pending: string[] = [];
     for (const resp of responses(r.text)) {
@@ -156,7 +156,7 @@ export class NaverCalDAV {
       const hrefs = pending.slice(i, i + batchSize);
       const body = XML_HEAD + `<C:calendar-multiget xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:prop><D:getetag/><C:calendar-data/></D:prop>${hrefs.map((h) => `<D:href>${escapeXml(h)}</D:href>`).join('')}</C:calendar-multiget>`;
       const mg = await this.request('REPORT', cal.url, { depth: 1, body });
-      if (mg.status !== 207) throw new ToolError('NAVER_HTTP', `일정 내용 받기 실패 (${mg.status})`);
+      if (mg.status !== 207) throw new ToolError('NAVER_HTTP', `일정 내용을 받지 못했어요 (${mg.status})`);
       for (const resp of responses(mg.text)) {
         const p = resp.props || resp.raw;
         const ics = textOf(p, 'calendar-data');
@@ -185,33 +185,33 @@ export class NaverCalDAV {
         const ics = textOf(p, 'calendar-data');
         if (ics.includes('BEGIN:VCALENDAR')) return { href: resp.href || href, url, etag: textOf(p, 'getetag') || null, ics };
       }
-      throw new ToolError('NOT_FOUND', '그 일정을 찾지 못했어 (이미 지워졌을 수 있어)');
+      throw new ToolError('NOT_FOUND', '그 일정을 찾지 못했어요. 이미 삭제됐을 수 있어요.');
     }
     const r = await this.request('GET', url);
-    if (r.status === 404) throw new ToolError('NOT_FOUND', '그 일정을 찾지 못했어 (이미 지워졌을 수 있어)');
-    if (r.status !== 200 || !r.text.includes('BEGIN:VCALENDAR')) throw new ToolError('NAVER_HTTP', `일정 받기 실패 (${r.status})`);
+    if (r.status === 404) throw new ToolError('NOT_FOUND', '그 일정을 찾지 못했어요. 이미 삭제됐을 수 있어요.');
+    if (r.status !== 200 || !r.text.includes('BEGIN:VCALENDAR')) throw new ToolError('NAVER_HTTP', `일정을 받지 못했어요 (${r.status})`);
     return { href, url, etag: r.etag, ics: r.text };
   }
 
   async create(url: string, ics: string) {
     const r = await this.request('PUT', url, { body: ics, contentType: 'text/calendar; charset=utf-8', headers: { 'If-None-Match': '*' } });
-    if (r.status === 412) throw new ToolError('CONFLICT', '같은 주소의 일정이 이미 있어');
-    if (r.status !== 201 && r.status !== 204 && r.status !== 200) throw new ToolError('NAVER_HTTP', `일정 만들기 실패 (${r.status})`);
+    if (r.status === 412) throw new ToolError('CONFLICT', '같은 주소의 일정이 이미 있어요');
+    if (r.status !== 201 && r.status !== 204 && r.status !== 200) throw new ToolError('NAVER_HTTP', `일정을 만들지 못했어요 (${r.status})`);
     return { etag: r.etag };
   }
 
   async update(url: string, ics: string, etag: string) {
     const r = await this.request('PUT', url, { body: ics, contentType: 'text/calendar; charset=utf-8', headers: { 'If-Match': etag } });
-    if (r.status === 412) throw new ToolError('CONFLICT', '그사이 일정이 바뀌었어. calendar_get_event로 다시 읽은 뒤 고쳐 줘');
-    if (r.status === 404) throw new ToolError('NOT_FOUND', '그 일정을 찾지 못했어 (이미 지워졌을 수 있어)');
-    if (r.status !== 204 && r.status !== 200 && r.status !== 201) throw new ToolError('NAVER_HTTP', `일정 고치기 실패 (${r.status})`);
+    if (r.status === 412) throw new ToolError('CONFLICT', '그사이 일정이 바뀌었어요. calendar_get_event로 다시 읽은 뒤 수정해 주세요.');
+    if (r.status === 404) throw new ToolError('NOT_FOUND', '그 일정을 찾지 못했어요. 이미 삭제됐을 수 있어요.');
+    if (r.status !== 204 && r.status !== 200 && r.status !== 201) throw new ToolError('NAVER_HTTP', `일정을 수정하지 못했어요 (${r.status})`);
     return { etag: r.etag };
   }
 
   async remove(url: string, etag: string) {
     const r = await this.request('DELETE', url, { headers: { 'If-Match': etag } });
-    if (r.status === 412) throw new ToolError('CONFLICT', '그사이 일정이 바뀌었어. 다시 확인한 뒤 지워 줘');
-    if (r.status === 404) throw new ToolError('NOT_FOUND', '그 일정을 찾지 못했어 (이미 지워졌을 수 있어)');
-    if (r.status !== 204 && r.status !== 200) throw new ToolError('NAVER_HTTP', `일정 지우기 실패 (${r.status})`);
+    if (r.status === 412) throw new ToolError('CONFLICT', '그사이 일정이 바뀌었어요. 다시 확인한 뒤 삭제해 주세요.');
+    if (r.status === 404) throw new ToolError('NOT_FOUND', '그 일정을 찾지 못했어요. 이미 삭제됐을 수 있어요.');
+    if (r.status !== 204 && r.status !== 200) throw new ToolError('NAVER_HTTP', `일정을 삭제하지 못했어요 (${r.status})`);
   }
 }

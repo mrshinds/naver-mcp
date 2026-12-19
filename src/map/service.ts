@@ -72,17 +72,17 @@ export class MapService {
       res = await this.fetchImpl(url, { headers, signal: AbortSignal.timeout(15000) });
     } catch (err) {
       const e = err as { cause?: { code?: string }; name?: string };
-      throw new ToolError('NAVER_NETWORK', `${what} 서버에 닿지 못했어 (${e?.cause?.code || e?.name || 'error'})`);
+      throw new ToolError('NAVER_NETWORK', `${what} 서버에 연결하지 못했어요 (${e?.cause?.code || e?.name || 'error'})`);
     }
     const text = await res.text();
-    if (res.status === 401) throw new ToolError('NAVER_AUTH', `${what} 인증 실패 (401) — Client ID · Secret과 쓸 API 선택을 확인해 줘`);
-    if (res.status === 429) throw new ToolError('QUOTA', `${what} 호출 한도를 넘었어 (429) — 콘솔에서 API 선택 · 한도를 확인해 줘`);
-    if (!res.ok) throw new ToolError('NAVER_HTTP', `${what} 요청 실패 (${res.status})`);
-    try { return JSON.parse(text); } catch { throw new ToolError('NAVER_HTTP', `${what} 응답을 읽지 못했어`); }
+    if (res.status === 401) throw new ToolError('NAVER_AUTH', `${what} 인증에 실패했어요 (401). Client ID와 Client Secret, 쓸 API를 선택했는지 확인해 주세요.`);
+    if (res.status === 429) throw new ToolError('QUOTA', `${what} 호출 한도를 넘었어요 (429). 네이버 클라우드 콘솔에서 API 선택과 한도를 확인해 주세요.`);
+    if (!res.ok) throw new ToolError('NAVER_HTTP', `${what} 요청에 실패했어요 (${res.status})`);
+    try { return JSON.parse(text); } catch { throw new ToolError('NAVER_HTTP', `${what} 응답을 읽지 못했어요`); }
   }
 
   private mapsHeaders() {
-    if (!this.maps) throw new ToolError('DISABLED', '지도 열쇠(NAVER_MAPS_CLIENT_ID · SECRET)가 없어');
+    if (!this.maps) throw new ToolError('DISABLED', '지도 인증 정보(NAVER_MAPS_CLIENT_ID, NAVER_MAPS_CLIENT_SECRET)가 없어요');
     return { 'x-ncp-apigw-api-key-id': this.maps.keyId, 'x-ncp-apigw-api-key': this.maps.key, Accept: 'application/json' };
   }
 
@@ -91,7 +91,7 @@ export class MapService {
     u.searchParams.set('query', query);
     if (near) u.searchParams.set('coordinate', `${near.lng},${near.lat}`);
     const j = await this.getJson(u.toString(), this.mapsHeaders(), '주소 검색');
-    if (j.status && j.status !== 'OK') throw new ToolError('NAVER_HTTP', '주소 검색이 실패했어');
+    if (j.status && j.status !== 'OK') throw new ToolError('NAVER_HTTP', '주소 검색에 실패했어요');
     return (j.addresses || []).map((a: { roadAddress?: string; jibunAddress?: string; x: string; y: string }) => ({
       lat: Number(a.y),
       lng: Number(a.x),
@@ -105,9 +105,9 @@ export class MapService {
     u.searchParams.set('coords', `${p.lng},${p.lat}`);
     u.searchParams.set('orders', 'roadaddr,addr,admcode');
     u.searchParams.set('output', 'json');
-    const j = await this.getJson(u.toString(), this.mapsHeaders(), '좌표 → 주소');
+    const j = await this.getJson(u.toString(), this.mapsHeaders(), '위치로 주소 찾기');
     if (j.status?.code === 3) return { road: null, jibun: null, area: null };
-    if (j.status && j.status.code !== 0) throw new ToolError('NAVER_HTTP', '좌표 → 주소가 실패했어');
+    if (j.status && j.status.code !== 0) throw new ToolError('NAVER_HTTP', '위치로 주소 찾기에 실패했어요');
     const out: { road: string | null; jibun: string | null; area: string | null; building?: string } = { road: null, jibun: null, area: null };
     for (const r of j.results || []) {
       const g = r.region || {};
@@ -126,7 +126,7 @@ export class MapService {
   }
 
   async places(query: string, display = 5, sort: 'random' | 'comment' = 'random') {
-    if (!this.search) throw new ToolError('DISABLED', '장소 검색 열쇠(NAVER_API_HUB_CLIENT_ID · SECRET)가 없어');
+    if (!this.search) throw new ToolError('DISABLED', '장소 검색 인증 정보(NAVER_API_HUB_CLIENT_ID, NAVER_API_HUB_CLIENT_SECRET)가 없어요');
     const u = new URL('/search/v1/local', this.search.base);
     u.searchParams.set('query', query);
     u.searchParams.set('display', String(Math.min(5, Math.max(1, display))));
@@ -164,7 +164,7 @@ export class MapService {
   }
 
   async driving(start: Point, goal: Point, waypoints: Point[] = [], option: DirectionsOption = 'trafast') {
-    if (waypoints.length > 15) throw new ToolError('BAD_INPUT', '경유지는 15곳까지야');
+    if (waypoints.length > 15) throw new ToolError('BAD_INPUT', '경유지는 15곳까지 넣을 수 있어요');
     const api = waypoints.length > 5 ? 'directions15' : 'directions5';
     const u = new URL(api === 'directions15' ? '/map-direction-15/v1/driving' : '/map-direction/v1/driving', this.maps!.base);
     u.searchParams.set('start', `${start.lng},${start.lat}`);
@@ -173,11 +173,11 @@ export class MapService {
     u.searchParams.set('option', option);
     const j = await this.getJson(u.toString(), this.mapsHeaders(), '자동차 길찾기');
     if (j.code !== 0) {
-      const why: Record<number, string> = { 1: '출발지와 도착지가 같아', 2: '출발지나 도착지 근처에 자동차 길이 없어', 3: '자동차로 갈 수 없는 경로야', 4: '경유지 근처에 자동차 길이 없어', 5: '경로가 너무 길어 (1,500km 이상)' };
-      throw new ToolError('NO_ROUTE', why[j.code] || '자동차 길을 찾지 못했어');
+      const why: Record<number, string> = { 1: '출발지와 도착지가 같아요', 2: '출발지나 도착지 근처에 자동차 길이 없어요', 3: '자동차로 갈 수 없는 경로예요', 4: '경유지 근처에 자동차 길이 없어요', 5: '경로가 너무 길어요 (1,500km 이상)' };
+      throw new ToolError('NO_ROUTE', why[j.code] || '자동차 길을 찾지 못했어요');
     }
     const r = j.route?.[option]?.[0] || Object.values(j.route || {}).flat()[0];
-    if (!r?.summary) throw new ToolError('NO_ROUTE', '자동차 길을 찾지 못했어');
+    if (!r?.summary) throw new ToolError('NO_ROUTE', '자동차 길을 찾지 못했어요');
     const s = r.summary;
     return {
       api,

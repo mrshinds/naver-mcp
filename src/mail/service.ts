@@ -93,9 +93,9 @@ export class MailService {
       if (e?.authenticationFailed) {
         // 네이버가 돌려준 문구(비밀번호 · 메일 내용은 없음)를 붙여 원인을 가린다
         const said = serverSaid(e, this.cfg.user, this.cfg.password);
-        throw new ToolError('NAVER_AUTH', `네이버 메일 로그인에 실패했어${said}. 아이디 · 애플리케이션 비밀번호와, 네이버 메일 환경설정의 「IMAP/SMTP 사용」이 켜져 있는지 확인해 줘`);
+        throw new ToolError('NAVER_AUTH', `네이버 메일 로그인에 실패했어요${said}. 아이디와 애플리케이션 비밀번호, 네이버 메일 환경설정의 「IMAP/SMTP 사용」이 켜져 있는지 확인해 주세요.`);
       }
-      throw new ToolError('NAVER_NETWORK', `네이버 메일 서버에 닿지 못했어 (${e?.code || 'error'})`);
+      throw new ToolError('NAVER_NETWORK', `네이버 메일 서버에 연결하지 못했어요 (${e?.code || 'error'})`);
     }
     try {
       return await fn(client);
@@ -128,7 +128,7 @@ export class MailService {
 
   async search(o: { folder: string; query?: string; from?: string; to?: string; subject?: string; since?: string; before?: string; unread?: boolean; limit: number }) {
     return this.withClient(async (c) => {
-      const lock = await c.getMailboxLock(o.folder, { readOnly: true }).catch(() => { throw new ToolError('NOT_FOUND', '그 편지함이 없어. mail_list_folders로 이름을 확인해 줘'); });
+      const lock = await c.getMailboxLock(o.folder, { readOnly: true }).catch(() => { throw new ToolError('NOT_FOUND', '그런 편지함이 없어요. mail_list_folders로 편지함 이름을 확인해 주세요.'); });
       try {
         const q: SearchObject = {};
         if (o.from) q.from = o.from;
@@ -172,10 +172,10 @@ export class MailService {
   }
 
   private async parsed(c: ImapFlow, folder: string, uid: number): Promise<ParsedMail> {
-    const lock = await c.getMailboxLock(folder, { readOnly: true }).catch(() => { throw new ToolError('NOT_FOUND', '그 편지함이 없어'); });
+    const lock = await c.getMailboxLock(folder, { readOnly: true }).catch(() => { throw new ToolError('NOT_FOUND', '그런 편지함이 없어요'); });
     try {
       const m = await c.fetchOne(String(uid), { uid: true, source: true }, { uid: true });
-      if (!m || !m.source) throw new ToolError('NOT_FOUND', '그 메일을 찾지 못했어');
+      if (!m || !m.source) throw new ToolError('NOT_FOUND', '그 메일을 찾지 못했어요');
       return await simpleParser(m.source);
     } finally {
       lock.release();
@@ -207,7 +207,7 @@ export class MailService {
     return this.withClient(async (c) => {
       const p = await this.parsed(c, folder, uid);
       const a = p.attachments[index];
-      if (!a) throw new ToolError('NOT_FOUND', '그 번호의 첨부가 없어');
+      if (!a) throw new ToolError('NOT_FOUND', '그 번호의 첨부파일이 없어요');
       return { filename: a.filename || `attachment-${index + 1}`, contentType: a.contentType, size: a.size, content: a.content };
     });
   }
@@ -287,7 +287,7 @@ export class MailService {
 
   private async compose(m: Message, extra: { inReplyTo?: string; references?: string; subject?: string }) {
     const subject = m.subject ?? extra.subject;
-    if (!subject) throw new ToolError('BAD_INPUT', '제목이 필요해');
+    if (!subject) throw new ToolError('BAD_INPUT', '제목을 넣어 주세요');
     // Message-ID를 직접 정해 두면 보낸 뒤 돌려주는 값이 실제 메일과 같다 (2026-12-19 실측: 서버 응답 값은 달랐음)
     const messageId = `<${randomUUID()}@${this.fromAddress.split('@')[1] || 'naver.com'}>`;
     const mail = new MailComposer({
@@ -310,7 +310,7 @@ export class MailService {
       const extra = await this.replyHeaders(c, m.replyTo);
       const { raw } = await this.compose(m, extra);
       const drafts = await this.special(c, '\\Drafts', this.cfg.draftsFolder);
-      if (!drafts) throw new ToolError('NOT_FOUND', '임시보관함을 찾지 못했어. NAVER_MCP_DRAFTS_FOLDER로 편지함 이름을 알려 줘');
+      if (!drafts) throw new ToolError('NOT_FOUND', '임시보관함을 찾지 못했어요. NAVER_MCP_DRAFTS_FOLDER에 편지함 이름을 넣어 주세요.');
       const r = await c.append(drafts, raw, ['\\Draft', '\\Seen']);
       return { saved: true, folder: drafts, uid: r && typeof r === 'object' && 'uid' in r ? r.uid ?? null : null };
     });
@@ -329,15 +329,15 @@ export class MailService {
       await transport.verify();
     } catch (err) {
       const e = err as { code?: string; responseCode?: number };
-      if (e?.code === 'EAUTH') throw new ToolError('NAVER_AUTH', '보내기(SMTP) 로그인에 실패했어');
-      throw new ToolError('SMTP', `보내기 서버에 닿지 못했어 (${e?.code || e?.responseCode || 'error'})`);
+      if (e?.code === 'EAUTH') throw new ToolError('NAVER_AUTH', '메일 보내기(SMTP) 로그인에 실패했어요');
+      throw new ToolError('SMTP', `메일 보내기 서버에 연결하지 못했어요 (${e?.code || e?.responseCode || 'error'})`);
     } finally {
       transport.close();
     }
   }
 
   async send(m: Message) {
-    if (!this.cfg.allowSend) throw new ToolError('DISABLED', '보내기가 꺼져 있어');
+    if (!this.cfg.allowSend) throw new ToolError('DISABLED', '메일 보내기가 꺼져 있어요. 설정에서 「메일 바로 보내기 허용」을 켜면 보낼 수 있어요.');
     const extra = m.replyTo ? await this.withClient((c) => this.replyHeaders(c, m.replyTo)) : {};
     const { raw, messageId } = await this.compose(m, extra);
     const transport = nodemailer.createTransport({
@@ -353,8 +353,8 @@ export class MailService {
       return { sent: true, messageId, accepted: info.accepted.length, rejected: info.rejected.length };
     } catch (err) {
       const e = err as { code?: string; responseCode?: number };
-      if (e?.code === 'EAUTH') throw new ToolError('NAVER_AUTH', '네이버 메일(SMTP) 로그인에 실패했어. 아이디 · 애플리케이션 비밀번호와 IMAP/SMTP 사용 설정을 확인해 줘');
-      throw new ToolError('SMTP', `메일을 보내지 못했어 (${e?.code || e?.responseCode || 'error'})`);
+      if (e?.code === 'EAUTH') throw new ToolError('NAVER_AUTH', '네이버 메일(SMTP) 로그인에 실패했어요. 아이디와 애플리케이션 비밀번호, IMAP/SMTP 사용 설정을 확인해 주세요.');
+      throw new ToolError('SMTP', `메일을 보내지 못했어요 (${e?.code || e?.responseCode || 'error'})`);
     } finally {
       transport.close();
     }
