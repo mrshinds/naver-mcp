@@ -1,0 +1,27 @@
+# npm에 새 버전을 올린다. Release를 만든 뒤 Actions 화면에서 「Run workflow」로 돌린다.
+# npm의 trusted publisher(GitHub OIDC)로 인증하므로 저장소에 토큰을 두지 않는다. 파일 이름이 npm 설정과 같아야 한다.
+name: npm
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: npm 버전 확인 (11.5.1 이상)
+        run: |
+          npm --version
+          npx --yes semver -r ">=11.5.1" "$(npm --version)"
+      - run: npm ci
+      - run: npm test
+      - run: npm publish
