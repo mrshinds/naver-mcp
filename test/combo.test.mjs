@@ -40,6 +40,17 @@ test('일정 → 이동 시간 → 출발 시각', async () => {
   } finally { await s.close(); }
 });
 
+test('걸리는 시간에 초가 붙어도 보여 준 분과 출발 시각이 맞음', async () => {
+  const s = await connect(env());
+  try {
+    const r = await s.call('plan_departure', { eventId: 'cal-personal/single.ics', date: '2026-12-20', origin: { lat: 37.55, lng: 127.06 } });
+    // 22분 24초 → 23분으로 올림. 10:00 - 23분 - 여유 10분 = 09:27
+    assert.equal(r.data.drive.durationMin, 23);
+    assert.equal(r.data.leaveBy, '2026-12-20T09:27:00+09:00');
+    assert.match(r.data.message, /^09:27에는 나서야 해요 \(자동차로 약 23분, 여유 10분\)/);
+  } finally { await s.close(); }
+});
+
 test('date를 비우면 다가올 일정으로 계산', async () => {
   const s = await connect(env());
   try {

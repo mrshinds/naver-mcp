@@ -264,13 +264,24 @@ export class MailService {
           }
         }
       }
+      // 헤더가 가리키는데 찾지 못한 앞 메일. limit으로 잘라 낸 메일은 찾은 것이므로 자르기 전에 센다
+      const have = new Set<string>([...(p.messageId ? [normId(p.messageId)] : []), ...[...inThread].flatMap((n) => (n.id ? [n.id] : []))]);
+      const pointed = new Set<string>([...idsOf(p.references as string[] | string | undefined), ...idsOf(p.inReplyTo), ...[...inThread].flatMap((n) => n.refs)]);
+      const missing = [...pointed].filter((id) => !have.has(id)).length;
       const seen = new Set<string>();
       const list = [...inThread]
         .filter((n) => { const k = n.id || `${n.folder}:${n.uid}`; if (seen.has(k)) return false; seen.add(k); return true; })
         .sort((a, b) => String(a.date).localeCompare(String(b.date)))
         .slice(-limit)
         .map(({ folder: f, uid: u, date, from, subject }) => ({ folder: f, uid: u, date, from, subject }));
-      return { subject: subj, count: list.length, searchedFolders: folders.length, messages: list };
+      return {
+        subject: subj,
+        count: list.length,
+        searchedFolders: folders.length,
+        messages: list,
+        missingEarlier: missing,
+        ...(missing ? { note: `이 대화의 앞 메일 ${missing}통은 찾지 못했어요. 최근 1,000통보다 오래됐거나, 삭제됐거나, 제목이 바뀌었을 수 있어요.${includeJunk ? '' : ' 스팸메일함과 휴지통은 찾지 않았어요.'}` } : {}),
+      };
     });
   }
 

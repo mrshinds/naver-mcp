@@ -1,5 +1,15 @@
 # 변경 내역
 
+## 0.4.1 (2026-12-22)
+
+출발 시각의 1분 차이를 고치고, 대화 모아 보기에서 빠진 앞 메일을 알려 줍니다.
+
+### 변경
+
+- 자동차로 걸리는 시간을 분 단위로 올림합니다. 이전에는 「약 22분, 여유 10분」이라고 안내하면서 출발 시각은 33분 전으로 계산하는 경우가 있었습니다.
+- `mail_thread`가 대화에서 찾지 못한 앞 메일의 수(`missingEarlier`)와 안내 문구를 함께 돌려줍니다. 네이버 IMAP에 보이지 않는 오래된 메일이 대화에 있을 때 알 수 있습니다.
+- README에 데모 화면을 추가했습니다.
+
 ## 0.4.0 (2026-12-22)
 
 네이버 검색 API 이용약관에 맞춰 장소 검색을 제거했습니다.
@@ -50,6 +60,8 @@
 - 설치 파일(.mcpb): 아이디와 비밀번호를 필수 항목으로 지정해 설치 시 설정 화면이 열리도록 했습니다.
 
 ## English
+
+0.4.1 rounds driving time up so the minutes shown always match the departure time, and `mail_thread` now reports how many earlier messages it could not find (`missingEarlier`).
 
 0.4.0 removes `place_search` and its NAVER API HUB settings, because Naver's Search API terms prohibit feeding results to AI (effective 2026-09-20). Departure times and routes now take addresses or coordinates only.
 

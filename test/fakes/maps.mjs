@@ -49,7 +49,7 @@ export function startMaps({ keyId, key, hubId, hubKey }) {
       const way = (u.searchParams.get('waypoints') || '').split('|').filter(Boolean).length;
       const option = u.searchParams.get('option') || 'traoptimal';
       const dist = Math.round(Math.hypot(gl - sl, ga - sa) * 111000) + way * 1000;
-      const duration = 25 * 60000 + way * 5 * 60000; // 25분 + 경유지마다 5분
+      const duration = (sl === 127.06 ? 22 * 60000 + 24000 : 25 * 60000) + way * 5 * 60000; // 25분(경도 127.06에서 출발하면 22분 24초) + 경유지마다 5분
       return json(200, { code: 0, message: '길찾기를 성공하였습니다.', currentDateTime: '2026-12-18T09:00:00', route: { [option]: [{ summary: { start: { location: [sl, sa] }, goal: { location: [gl, ga] }, distance: dist, duration, tollFare: 0, taxiFare: 15000, fuelPrice: 2500 }, path: [] }] } });
     }
     json(404, {});

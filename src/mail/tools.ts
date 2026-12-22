@@ -59,7 +59,7 @@ export function registerMailTools(server: McpServer, mail: MailService, download
 
   server.registerTool('mail_thread', {
     title: '대화 모아 보기',
-    description: '메일 한 통과 답장, 전달로 이어진 메일을 모든 편지함에서 찾아 시간순으로 모아 줘요. 스팸메일함과 휴지통은 includeJunk일 때만 찾아요.',
+    description: '메일 한 통과 답장, 전달로 이어진 메일을 모든 편지함에서 찾아 시간순으로 모아 줘요. 찾지 못한 앞 메일이 있으면 몇 통인지 알려 줘요. 스팸메일함과 휴지통은 includeJunk일 때만 찾아요.',
     inputSchema: { folder, uid, limit: z.number().int().min(1).max(100).optional().describe('최대 개수 (기본값 30)'), includeJunk: z.boolean().optional().describe('스팸메일함과 휴지통도 찾을지 (기본값 false)') },
     annotations: { readOnlyHint: true, openWorldHint: true },
   }, async (a) => run(async () => ok(await mail.thread(a.folder ?? 'INBOX', a.uid, a.limit ?? 30, a.includeJunk ?? false))));

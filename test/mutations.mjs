@@ -67,6 +67,20 @@ const MUTANTS = [
     to: "'그 메일을 찾지 못했어'",
     test: 'test/writing.test.mjs',
   },
+  {
+    name: '9. 걸리는 시간을 다시 반올림하는 사본',
+    file: 'src/map/service.ts',
+    from: 'durationMin: Math.ceil(s.duration / 60000)',
+    to: 'durationMin: Math.round(s.duration / 60000)',
+    test: 'test/combo.test.mjs',
+  },
+  {
+    name: '10. 못 찾은 앞 메일을 알리지 않는 사본',
+    file: 'src/mail/service.ts',
+    from: '.filter((id) => !have.has(id)).length',
+    to: '.filter(() => false).length',
+    test: 'test/mail.test.mjs',
+  },
 ];
 
 let bad = 0;

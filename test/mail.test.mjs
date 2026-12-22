@@ -97,6 +97,11 @@ test('대화 묶음 · 보낸메일함 · 분류된 편지함 포함 · 제목�
     assert.equal(r.isError, false, r.text);
     assert.equal(r.data.subject, '분기 회의 안내');
     assert.deepEqual(r.data.messages.map((m) => `${m.folder}:${m.uid}`), ['INBOX:1', '보낸메일함:1', 'INBOX:3', '거래처:1']);
+    assert.equal(r.data.missingEarlier, 0);
+    assert.equal(r.data.note, undefined);
+    const cut = await s.call('mail_thread', { uid: 3, limit: 1 });
+    assert.equal(cut.data.count, 1);
+    assert.equal(cut.data.missingEarlier, 0, '개수 제한으로 잘린 메일은 못 찾은 메일이 아님');
     const withJunk = await s.call('mail_thread', { uid: 3, includeJunk: true });
     assert.deepEqual(withJunk.data.messages.map((m) => `${m.folder}:${m.uid}`), ['INBOX:1', '보낸메일함:1', 'INBOX:3', '거래처:1', '스팸메일함:1']);
   } finally { await s.close(); }
@@ -126,6 +131,8 @@ test('대화 묶음 · 첫 메일이 IMAP에 안 보여도 같은 References를 
       const r = await s.call('mail_thread', { uid });
       assert.equal(r.isError, false, r.text);
       assert.deepEqual(r.data.messages.map((m) => m.uid), [1, 2, 3], `uid ${uid}에서 시작`);
+      assert.equal(r.data.missingEarlier, 1, `uid ${uid}: 못 찾은 앞 메일 수`);
+      assert.match(r.data.note, /앞 메일 1통은 찾지 못했어요/);
     }
   } finally { await s.close(); await box.close(); }
 });

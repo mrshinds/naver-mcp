@@ -50,9 +50,7 @@ export function registerMapTools(server: McpServer, map: MapService) {
       const via: Point[] = [];
       for (const [i, w] of (a.waypoints || []).entries()) via.push(await mustResolve(map, w, `경유지 ${i + 1}`));
       const r = await map.driving(from, to, via, a.option);
-      const { durationMs, ...rest } = r;
-      void durationMs;
-      return ok({ origin: from, destination: to, waypoints: via, ...rest, links: routeLinks(from, to, via) });
+      return ok({ origin: from, destination: to, waypoints: via, ...r, links: routeLinks(from, to, via) });
     }));
   }
 

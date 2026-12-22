@@ -152,8 +152,8 @@ export class MapService {
       api,
       option,
       distanceKm: Math.round(s.distance / 100) / 10,
-      durationMin: Math.round(s.duration / 60000),
-      durationMs: s.duration as number,
+      // 올림: 보여 주는 분과 출발 시각 계산이 어긋나지 않고, 늦는 쪽으로 줄지 않게
+      durationMin: Math.ceil(s.duration / 60000),
       tollFare: s.tollFare ?? null,
       taxiFare: s.taxiFare ?? null,
       fuelPrice: s.fuelPrice ?? null,
