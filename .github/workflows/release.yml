@@ -1,0 +1,38 @@
+# 설치 파일(.mcpb)을 만들어 GitHub Release로 올린다. Actions 화면에서 「Run workflow」로 돌린다.
+# 버전은 package.json, 설명은 CHANGELOG.md의 해당 버전 부분을 쓴다. 같은 태그가 이미 있으면 멈춘다.
+name: release
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: 버전과 설명 준비
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
+            echo "v$VERSION 태그가 이미 있습니다." >&2
+            exit 1
+          fi
+          node scripts/release-notes.mjs "$VERSION" > "$RUNNER_TEMP/notes.md"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+      - run: npm ci
+      - name: 시험하고 설치 파일 만들기
+        run: npm test
+      - name: Release 올리기
+        run: |
+          FILE="release/naver-mcp-$VERSION.mcpb"
+          sha256sum "$FILE"
+          gh release create "v$VERSION" "$FILE" --target "$GITHUB_SHA" --title "naver-mcp $VERSION" --notes-file "$RUNNER_TEMP/notes.md"

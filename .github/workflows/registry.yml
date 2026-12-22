@@ -15,6 +15,14 @@ jobs:
         run: |
           curl -sSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
           ./mcp-publisher --help | head -1
+      - name: Release 설치 파일의 sha256을 server.json에 넣기
+        run: |
+          URL=$(jq -r '.packages[] | select(.registryType == "mcpb") | .identifier' server.json)
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/ext.mcpb" "$URL"
+          SHA=$(sha256sum "$RUNNER_TEMP/ext.mcpb" | cut -d' ' -f1)
+          jq --arg sha "$SHA" '(.packages[] | select(.registryType == "mcpb") | .fileSha256) = $sha' server.json > "$RUNNER_TEMP/server.json"
+          mv "$RUNNER_TEMP/server.json" server.json
+          echo "$SHA"
       - name: server.json 검사
         run: ./mcp-publisher validate
       - name: npm 판이 보일 때까지 기다리기
