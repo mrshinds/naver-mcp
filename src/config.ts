@@ -18,7 +18,6 @@ export interface Config {
     allowDelete: boolean;
   };
   maps: null | { keyId: string; key: string; base: string };
-  search: null | { clientId: string; clientSecret: string; base: string };
   home: string | null;
 }
 
@@ -42,8 +41,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 
   const mapsId = val(env.NAVER_MAPS_CLIENT_ID);
   const mapsKey = val(env.NAVER_MAPS_CLIENT_SECRET);
-  const hubId = val(env.NAVER_API_HUB_CLIENT_ID);
-  const hubKey = val(env.NAVER_API_HUB_CLIENT_SECRET);
 
   return {
     timeZone: val(env.NAVER_MCP_TIMEZONE) ?? 'Asia/Seoul',
@@ -74,9 +71,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       : null,
     maps: mapsId && mapsKey
       ? { keyId: mapsId, key: mapsKey, base: val(env.NAVER_MCP_MAPS_BASE) ?? 'https://maps.apigw.ntruss.com' }
-      : null,
-    search: hubId && hubKey
-      ? { clientId: hubId, clientSecret: hubKey, base: val(env.NAVER_MCP_API_HUB_BASE) ?? 'https://naverapihub.apigw.ntruss.com' }
       : null,
     home: val(env.NAVER_MCP_HOME),
   };

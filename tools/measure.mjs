@@ -27,8 +27,7 @@ const shape = (v) => (Array.isArray(v) ? `배열 ${v.length}개` : v && typeof v
 
 const hasNaver = !!(env.NAVER_ID && env.NAVER_APP_PASSWORD);
 const hasMaps = !!(env.NAVER_MAPS_CLIENT_ID && env.NAVER_MAPS_CLIENT_SECRET);
-const hasHub = !!(env.NAVER_API_HUB_CLIENT_ID && env.NAVER_API_HUB_CLIENT_SECRET);
-console.log(`열쇠: 네이버 ${hasNaver ? '있음' : '없음'} · 지도 ${hasMaps ? '있음' : '없음'} · 장소 검색 ${hasHub ? '있음' : '없음'}`);
+console.log(`열쇠: 네이버 ${hasNaver ? '있음' : '없음'} · 지도 ${hasMaps ? '있음' : '없음'}`);
 
 // P0-2: IMAP 로그인 — 서버가 주는 실패 문구(내용 없음)를 그대로 본다
 if (hasNaver) {
@@ -118,10 +117,6 @@ if (tools.includes('map_geocode')) {
   const via = Array.from({ length: 6 }, (_, i) => ({ lat: 37.56 - i * 0.01, lng: 126.98 + i * 0.008 }));
   const d15 = await call('map_driving_route', { origin: '37.5663,126.9779', destination: '37.4979,127.0276', waypoints: via });
   step('자동차 길(Directions 15)', d15.isError ? { ok: false, note: d15.text.slice(0, 120) } : { ok: d15.data.api === 'directions15', note: `${d15.data.api} · ${d15.data.durationMin}분` });
-}
-if (tools.includes('place_search')) {
-  const p = await call('place_search', { query: '서울시청', display: 3 });
-  step('장소 이름 검색', p.isError ? { ok: false, note: p.text.slice(0, 160) } : { ok: p.data.count > 0, note: `${p.data.count}곳 · 좌표 범위 ${p.data.places.every((x) => x.lat > 33 && x.lat < 39 && x.lng > 124 && x.lng < 132) ? '정상' : '이상'}` });
 }
 if (tools.includes('map_route_links')) {
   const l = await call('map_route_links', { origin: { lat: 37.5663, lng: 126.9779, name: '출발' }, destination: { lat: 37.4979, lng: 127.0276, name: '도착' } });

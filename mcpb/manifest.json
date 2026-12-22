@@ -44,8 +44,6 @@
         "NAVER_APP_PASSWORD": "${user_config.naver_app_password}",
         "NAVER_MAPS_CLIENT_ID": "${user_config.maps_client_id}",
         "NAVER_MAPS_CLIENT_SECRET": "${user_config.maps_client_secret}",
-        "NAVER_API_HUB_CLIENT_ID": "${user_config.hub_client_id}",
-        "NAVER_API_HUB_CLIENT_SECRET": "${user_config.hub_client_secret}",
         "NAVER_MCP_HOME": "${user_config.home}",
         "NAVER_MCP_ALLOW_SEND": "${user_config.allow_send}",
         "NAVER_MCP_ALLOW_DELETE": "${user_config.allow_delete}",
@@ -81,21 +79,6 @@
       "required": false,
       "default": "",
       "description": "지도 Client ID와 같은 Application의 Client Secret이에요."
-    },
-    "hub_client_id": {
-      "type": "string",
-      "title": "장소 검색 Client ID",
-      "description": "가게나 건물 이름으로 장소를 찾을 때 써요. 네이버 클라우드 콘솔 NAVER API HUB > Application에서 만들어요.",
-      "required": false,
-      "default": ""
-    },
-    "hub_client_secret": {
-      "type": "string",
-      "title": "장소 검색 Client Secret",
-      "sensitive": true,
-      "required": false,
-      "default": "",
-      "description": "장소 검색 Client ID와 같은 Application의 Client Secret이에요."
     },
     "home": {
       "type": "string",
@@ -193,10 +176,6 @@
     {
       "name": "map_driving_route",
       "description": "자동차 길찾기"
-    },
-    {
-      "name": "place_search",
-      "description": "장소 찾기"
     },
     {
       "name": "map_route_links",

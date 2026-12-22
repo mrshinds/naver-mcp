@@ -7,13 +7,13 @@
     "url": "https://github.com/mrshinds/naver-mcp",
     "source": "github"
   },
-  "version": "0.3.0",
+  "version": "0.4.0",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "naver-mcp",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "transport": {
         "type": "stdio"
       },
@@ -43,18 +43,6 @@
           "isSecret": true
         },
         {
-          "name": "NAVER_API_HUB_CLIENT_ID",
-          "description": "NAVER API HUB client ID (turns on place search)",
-          "isRequired": false,
-          "isSecret": false
-        },
-        {
-          "name": "NAVER_API_HUB_CLIENT_SECRET",
-          "description": "NAVER API HUB client secret",
-          "isRequired": false,
-          "isSecret": true
-        },
-        {
           "name": "NAVER_MCP_HOME",
           "description": "Default origin for plan_departure (address or lat,lng)",
           "isRequired": false,
@@ -78,9 +66,9 @@
     },
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/mrshinds/naver-mcp/releases/download/v0.3.0/naver-mcp-0.3.0.mcpb",
-      "version": "0.3.0",
-      "fileSha256": "c35d1f4088c928386031f66d8084d7aa775c8d0f133925a6e9be7c9430f87fbe",
+      "identifier": "https://github.com/mrshinds/naver-mcp/releases/download/v0.4.0/naver-mcp-0.4.0.mcpb",
+      "version": "0.4.0",
+      "fileSha256": "cfc2eb0593380f9c4fac8dc7018c1279206aa3171cd0d7207bb56c80bc49ef9e",
       "transport": {
         "type": "stdio"
       }

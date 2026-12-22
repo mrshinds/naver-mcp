@@ -43,8 +43,8 @@ test('manifest: 환경 변수마다 설정 칸이 있고 비밀 칸 · 위험한
     const key = v.match(/^\$\{user_config\.([a-z_]+)\}$/)?.[1];
     assert.ok(key && manifest.user_config[key], `${k} → 설정 칸 없음`);
   }
-  for (const k of ['naver_app_password', 'maps_client_secret', 'hub_client_secret']) assert.equal(manifest.user_config[k].sensitive, true, k);
-  for (const k of ['naver_id', 'maps_client_id', 'hub_client_id', 'home']) assert.notEqual(manifest.user_config[k].sensitive, true, k);
+  for (const k of ['naver_app_password', 'maps_client_secret']) assert.equal(manifest.user_config[k].sensitive, true, k);
+  for (const k of ['naver_id', 'maps_client_id', 'home']) assert.notEqual(manifest.user_config[k].sensitive, true, k);
   for (const k of ['allow_send', 'allow_delete']) {
     assert.equal(manifest.user_config[k].type, 'boolean');
     assert.equal(manifest.user_config[k].default, false);

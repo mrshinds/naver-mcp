@@ -19,7 +19,6 @@ const FIX = {
   naverKey: '네이버 내정보 > 보안설정 > 2단계 인증 > 애플리케이션 비밀번호 관리에서 새 비밀번호를 만들어 넣어 주세요. 평소 로그인 비밀번호와 달라요.',
   imap: '네이버 메일 환경설정 > POP3/IMAP 설정 > IMAP/SMTP 설정에서 「사용함」을 고르고 저장해 주세요. 오래 쓰지 않으면 「사용 안 함」으로 바뀔 수 있어요.',
   maps: '네이버 클라우드 콘솔 Maps > Application에서 Client ID와 Client Secret을 확인하고, Geocoding · Reverse Geocoding · Directions 5 · Directions 15가 선택돼 있는지 봐 주세요.',
-  hub: '네이버 클라우드 콘솔 NAVER API HUB > Application에서 Client ID와 Client Secret, 지역 검색 이용 신청을 확인해 주세요.',
 };
 
 const withTimeout = <T>(p: Promise<T>, ms = 25000) => Promise.race([
@@ -74,7 +73,7 @@ async function checkCalendar(cfg: Config): Promise<CheckItem[]> {
 
 async function checkMaps(cfg: Config): Promise<CheckItem[]> {
   const out: CheckItem[] = [];
-  const map = new MapService(cfg.maps, cfg.search);
+  const map = new MapService(cfg.maps);
   if (!cfg.maps) {
     out.push({ feature: '지도', status: 'off', detail: '네이버 클라우드 Maps 인증 정보가 없어요', fix: FIX.maps });
   } else {
@@ -86,19 +85,6 @@ async function checkMaps(cfg: Config): Promise<CheckItem[]> {
     } catch (err) {
       const e = why(err);
       out.push({ feature: '지도', status: 'fail', detail: e.message, fix: FIX.maps });
-    }
-  }
-  if (!cfg.search) {
-    out.push({ feature: '장소 검색', status: 'off', detail: 'NAVER API HUB 인증 정보가 없어요', fix: FIX.hub });
-  } else {
-    try {
-      const hits = await withTimeout(map.places('서울시청', 1));
-      out.push(hits.length
-        ? { feature: '장소 검색', status: 'ok', detail: '장소 검색 응답을 받았어요' }
-        : { feature: '장소 검색', status: 'warn', detail: '응답은 받았지만 결과가 비어 있어요', fix: FIX.hub });
-    } catch (err) {
-      const e = why(err);
-      out.push({ feature: '장소 검색', status: 'fail', detail: e.message, fix: FIX.hub });
     }
   }
   return out;

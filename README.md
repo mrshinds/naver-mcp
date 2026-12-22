@@ -6,7 +6,7 @@
 
 - 인증 정보를 넣은 기능만 활성화됩니다. 인증 정보가 없는 기능의 도구는 목록에 노출하지 않습니다.
 - 메일 발송과 일정 삭제는 기본으로 꺼져 있습니다.
-- 네이버가 공식으로 제공하는 방식(IMAP, SMTP, CalDAV, 네이버 클라우드 Maps, NAVER API HUB)만 사용합니다.
+- 네이버가 공식으로 제공하는 방식(IMAP, SMTP, CalDAV, 네이버 클라우드 Maps)만 사용합니다.
 - 받은 데이터는 저장하거나 캐시하지 않습니다. 로그와 오류 메시지에는 비밀번호, 메일 내용, 일정 제목을 남기지 않습니다. 자세한 내용은 [PRIVACY.md](PRIVACY.md)를 참고하세요.
 - 네이버와 무관한 개인 오픈소스 프로젝트입니다.
 
@@ -68,7 +68,6 @@ npx naver-mcp setup
 메일 보내기  정상  보낼 때마다 확인을 받아요
 캘린더       정상  캘린더 14개 (읽기 전용 7개) · 일정 삭제 허용
 지도         정상  주소 검색 응답을 받았어요
-장소 검색    정상  장소 검색 응답을 받았어요
 출발 시각    정상  출발지가 설정돼 있어요
 ```
 
@@ -81,6 +80,28 @@ npx naver-mcp setup
 - 「지난주에 받은 견적 메일 찾아서 요약해 줘」
 - 「그 메일에 적힌 미팅을 내 캘린더에 넣어 줘」
 - 「답장 써서 임시보관함에 넣어 줘」
+
+## 자주 묻는 질문
+
+### Claude에서 네이버 메일을 읽을 수 있습니까?
+
+naver-mcp를 설치하면 가능합니다. 네이버 메일의 IMAP을 사용해 메일을 찾고 읽습니다. 네이버 메일 환경설정에서 IMAP/SMTP 사용을 켜고, 2단계 인증의 애플리케이션 비밀번호를 만들어 넣어야 합니다.
+
+### 네이버 캘린더를 Claude에 연결하려면 어떻게 합니까?
+
+Claude 데스크톱에서는 [Releases](https://github.com/mrshinds/naver-mcp/releases)의 `.mcpb` 파일을 열어 네이버 아이디와 애플리케이션 비밀번호를 넣습니다. 이후 대화에서 일정을 조회하고 등록할 수 있습니다. Claude Code나 다른 MCP 클라이언트는 `npx naver-mcp setup`으로 설정합니다.
+
+### 휴대폰이나 claude.ai 웹에서도 쓸 수 있습니까?
+
+naver-mcp는 사용자의 컴퓨터에서 실행되는 로컬 서버입니다. 웹이나 휴대폰에 직접 연결하는 원격 방식은 제공하지 않습니다.
+
+### 네이버웍스에서도 동작합니까?
+
+개인 네이버 계정의 메일과 캘린더를 대상으로 만들었습니다. 네이버웍스 계정은 지원하지 않습니다.
+
+### 네이버 비밀번호가 외부로 전송됩니까?
+
+네이버 서버에 로그인할 때만 사용합니다. 개발자가 운영하는 서버는 없습니다. 자세한 내용은 [PRIVACY.md](PRIVACY.md)를 참고하세요.
 
 ## 도구 목록
 
@@ -102,12 +123,13 @@ npx naver-mcp setup
 | 지도 | `map_geocode` | 주소로 좌표 검색 |
 | | `map_reverse_geocode` | 좌표로 주소 검색 |
 | | `map_driving_route` | 자동차 경로의 거리, 소요 시간, 통행료 (경유지 최대 15곳) |
-| | `place_search` | 상호명이나 건물명으로 장소 검색 |
 | | `map_route_links` | 네이버 지도 앱 길찾기 링크 생성 (자동차, 대중교통, 도보) |
 | 조합 | `plan_departure` | 일정 장소까지의 자동차 소요 시간으로 출발 시각을 계산하고 길찾기 링크를 함께 반환 |
 | 점검 | `naver_mcp_check` | 연결 점검 (인증 정보가 없어도 항상 노출) |
 
 대중교통과 도보 소요 시간은 네이버가 공개 API로 제공하지 않아 계산하지 않습니다. 대신 네이버 지도 앱에서 바로 열리는 링크를 반환합니다.
+
+상호명이나 건물명으로 장소를 찾는 기능은 제공하지 않습니다. 네이버 검색 API 이용약관이 2026년 9월부터 검색 결과를 AI에 입력하는 것을 금지하기 때문입니다. 출발 시각을 계산하려면 일정의 장소 칸에 도로명 주소를 적어야 합니다.
 
 ## 인증 정보 발급
 
@@ -115,9 +137,8 @@ npx naver-mcp setup
 | --- | --- | --- |
 | 메일, 캘린더 | `NAVER_ID`, `NAVER_APP_PASSWORD` | 네이버 내정보 > 보안설정 > 2단계 인증 > **애플리케이션 비밀번호 관리**. 메일은 네이버 메일 환경설정 > **POP3/IMAP 설정**에서 IMAP/SMTP 사용을 켜야 합니다. |
 | 지도 | `NAVER_MAPS_CLIENT_ID`, `NAVER_MAPS_CLIENT_SECRET` | 네이버 클라우드 콘솔 Services > Application Services > **Maps** > Application 등록. Geocoding, Reverse Geocoding, Directions 5, Directions 15를 선택합니다. |
-| 장소 검색 | `NAVER_API_HUB_CLIENT_ID`, `NAVER_API_HUB_CLIENT_SECRET` | 네이버 클라우드 콘솔 Application Services > **NAVER API HUB** > Application 등록 |
 
-지도와 장소 검색은 사용량에 따라 요금이 발생할 수 있습니다. 콘솔의 Application **한도 및 알림**에서 일간, 월간 한도와 알림을 설정해 두기를 권장합니다.
+지도는 사용량에 따라 요금이 발생할 수 있습니다. 콘솔의 Application **한도 및 알림**에서 일간, 월간 한도와 알림을 설정해 두기를 권장합니다.
 
 ## 환경 변수
 
@@ -164,13 +185,14 @@ MIT
 
 ## English summary
 
-**naver-mcp** is a local (stdio) MCP server for Naver Mail (IMAP/SMTP), Naver Calendar (CalDAV) and Naver Maps (NAVER Cloud Maps and NAVER API HUB local search). A combined `plan_departure` tool turns a calendar event into a "leave by" time using live driving time.
+**naver-mcp** is a local (stdio) MCP server for Naver Mail (IMAP/SMTP), Naver Calendar (CalDAV) and Naver Maps (NAVER Cloud Maps). A combined `plan_departure` tool turns a calendar event into a "leave by" time using live driving time.
 
 - Each feature turns on only when its credentials are set. Tools for missing credentials are not listed.
 - Sending mail and deleting events are off by default (`NAVER_MCP_ALLOW_SEND`, `NAVER_MCP_ALLOW_DELETE`).
 - Calendar updates and deletes send `If-Match`, so changes made elsewhere are never overwritten. Recurring events, including lunar-calendar anniversaries stored as moved exceptions, are expanded per date.
 - Nothing is cached. Passwords, mail bodies and event titles never reach logs or error messages.
 - Naver IMAP appears to expose only the latest 1,000 messages per folder. Search older mail on the web.
+- Search by place name is not offered, because Naver's Search API terms prohibit feeding results to AI. Use a street address as the event location.
 - Transit and walking times are not computed because Naver has no public API for them. Deep links into the Naver Map app are returned instead.
 
 To install, download `naver-mcp-<version>.mcpb` from [Releases](https://github.com/mrshinds/naver-mcp/releases), open it in Claude Desktop and fill in the settings form. Claude Desktop stores the secrets. Or run `npx naver-mcp setup`, an interactive wizard that tests the connection and writes the config for Claude Code, Claude Desktop or any MCP client. Ask Claude to run the connection check (`naver_mcp_check`) to see what is on, off or broken.

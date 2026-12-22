@@ -9,8 +9,7 @@ after(async () => { await maps.close(); });
 
 const env = (extra = {}) => ({
   NAVER_MAPS_CLIENT_ID: KEYS.keyId, NAVER_MAPS_CLIENT_SECRET: KEYS.key,
-  NAVER_API_HUB_CLIENT_ID: KEYS.hubId, NAVER_API_HUB_CLIENT_SECRET: KEYS.hubKey,
-  NAVER_MCP_MAPS_BASE: maps.url, NAVER_MCP_API_HUB_BASE: maps.url,
+  NAVER_MCP_MAPS_BASE: maps.url,
   ...extra,
 });
 
@@ -55,21 +54,10 @@ test('자동차 길 — 경유지 5곳 이하 Directions 5, 6곳 이상 Directio
   } finally { await s.close(); }
 });
 
-test('장소 이름 검색 — 태그 지움 · 좌표 변환', async () => {
-  const s = await connect(env());
-  try {
-    const r = await s.call('place_search', { query: '모의 카페' });
-    assert.equal(r.isError, false, r.text);
-    assert.equal(r.data.places[0].name, '모의 카페 본점');
-    assert.equal(r.data.places[0].lat, 37.52);
-    assert.equal(r.data.places[0].lng, 127.02);
-  } finally { await s.close(); }
-});
-
 test('길찾기 링크 — 자동차 · 대중교통 · 도보 · 웹', async () => {
   const s = await connect(env());
   try {
-    const r = await s.call('map_route_links', { origin: { lat: 37.55, lng: 127.05, name: '출발 가상' }, destination: '모의 카페 본점' });
+    const r = await s.call('map_route_links', { origin: { lat: 37.55, lng: 127.05, name: '출발 가상' }, destination: { lat: 37.52, lng: 127.02, name: '도착 가상' } });
     assert.equal(r.isError, false, r.text);
     const { car, transit, walk } = r.data.links;
     assert.ok(car.app.startsWith('nmap://route/car?slat=37.55&slng=127.05&sname='));

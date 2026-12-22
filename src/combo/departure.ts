@@ -32,7 +32,7 @@ export function registerDepartureTool(server: McpServer, cal: CalendarService, m
     }
     const to = await map.resolve(view.location);
     if (!to) {
-      return ok({ status: 'PLACE_NOT_FOUND', message: '장소를 찾지 못했어요. 일정에 적힌 장소로 위치를 찾지 못했어요.', event });
+      return ok({ status: 'PLACE_NOT_FOUND', message: '장소를 찾지 못했어요. 일정에 적힌 장소가 주소가 아니면 위치를 찾지 못해요. 도로명 주소를 적어 주세요.', event });
     }
     const originInput = a.origin ?? home;
     if (!originInput) throw new ToolError('BAD_INPUT', '출발지가 없어요. origin을 넣거나 설정에서 출발지를 정해 주세요.');

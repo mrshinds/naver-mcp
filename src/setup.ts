@@ -17,8 +17,6 @@ const FIELDS: { key: string; ask: string; secret?: boolean; group: string }[] = 
   { key: 'NAVER_APP_PASSWORD', ask: '애플리케이션 비밀번호 (2단계 인증에서 만든 비밀번호)', secret: true, group: '메일 · 캘린더' },
   { key: 'NAVER_MAPS_CLIENT_ID', ask: 'Maps Client ID', group: '지도' },
   { key: 'NAVER_MAPS_CLIENT_SECRET', ask: 'Maps Client Secret', secret: true, group: '지도' },
-  { key: 'NAVER_API_HUB_CLIENT_ID', ask: 'API HUB Client ID', group: '장소 검색' },
-  { key: 'NAVER_API_HUB_CLIENT_SECRET', ask: 'API HUB Client Secret', secret: true, group: '장소 검색' },
   { key: 'NAVER_MCP_HOME', ask: '출발지 주소 (「몇 시에 나가야 해?」라고 물을 때 써요)', group: '출발지' },
 ];
 

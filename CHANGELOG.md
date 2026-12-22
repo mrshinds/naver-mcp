@@ -1,5 +1,18 @@
 # 변경 내역
 
+## 0.4.0 (2026-12-22)
+
+네이버 검색 API 이용약관에 맞춰 장소 검색을 제거했습니다.
+
+### 제거
+
+- `place_search` 도구와 장소 검색 설정(`NAVER_API_HUB_CLIENT_ID`, `NAVER_API_HUB_CLIENT_SECRET`)을 제거했습니다. NAVER API HUB 이용약관은 2026년 9월 20일부터 검색 API 결과를 AI에 입력하는 것을 금지합니다. 이전 버전에서 이 설정을 넣었다면 0.4.0으로 올리기를 권장합니다. 기존 설정값이 남아 있어도 사용하지 않습니다.
+
+### 변경
+
+- 출발 시각 계산과 길찾기는 주소와 좌표만 받습니다. 상호명이나 건물명만 적힌 일정은 도로명 주소를 적어 달라고 안내합니다.
+- README에 자주 묻는 질문을 추가했습니다.
+
 ## 0.3.0 (2026-12-19)
 
 사용자에게 보이는 문구와 화면을 정리했습니다. 기능 동작은 바뀌지 않았습니다.
@@ -37,6 +50,8 @@
 - 설치 파일(.mcpb): 아이디와 비밀번호를 필수 항목으로 지정해 설치 시 설정 화면이 열리도록 했습니다.
 
 ## English
+
+0.4.0 removes `place_search` and its NAVER API HUB settings, because Naver's Search API terms prohibit feeding results to AI (effective 2026-09-20). Departure times and routes now take addresses or coordinates only.
 
 0.3.0 rewrites every user-facing string in a consistent polite register, replaces emoji status marks with words, renames tool titles and adds a new icon. No behavior changes.
 

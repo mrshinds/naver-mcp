@@ -1,4 +1,5 @@
-// 네이버 지도: 네이버 클라우드 Maps(주소 ↔ 좌표 · 자동차 길) + NAVER API HUB(장소 이름 검색)
+// 네이버 지도: 네이버 클라우드 Maps(주소 ↔ 좌표 · 자동차 길)
+// 장소 이름 검색(NAVER API HUB 검색 API)은 쓰지 않는다. 이용약관이 검색 결과를 AI에 입력하는 것을 금지한다 (2026-09-20 시행)
 // 응답은 저장하거나 캐시하지 않는다.
 
 import type { Config } from '../config.js';
@@ -9,15 +10,6 @@ export interface Point { lat: number; lng: number; name?: string; address?: stri
 export type PointInput = string | { lat: number; lng: number; name?: string };
 
 type Fetch = typeof globalThis.fetch;
-
-const stripTags = (s: string) => String(s || '').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim();
-
-// 장소 검색 좌표: WGS84. 정수(×10^7)로 오는 경우와 소수로 오는 경우를 모두 받는다.
-export function hubCoord(v: string | number): number {
-  const n = Number(v);
-  if (!Number.isFinite(n)) return NaN;
-  return Math.abs(n) > 1000 ? n / 1e7 : n;
-}
 
 const COORD_RE = /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/;
 
@@ -59,12 +51,10 @@ export type DirectionsOption = typeof DIRECTIONS_OPTIONS[number];
 export class MapService {
   constructor(
     private maps: Config['maps'],
-    private search: Config['search'],
     private fetchImpl: Fetch = globalThis.fetch,
   ) {}
 
   get hasMaps() { return !!this.maps; }
-  get hasSearch() { return !!this.search; }
 
   private async getJson(url: string, headers: Record<string, string>, what: string): Promise<any> { // eslint-disable-line @typescript-eslint/no-explicit-any
     let res: Response;
@@ -125,24 +115,7 @@ export class MapService {
     return out;
   }
 
-  async places(query: string, display = 5, sort: 'random' | 'comment' = 'random') {
-    if (!this.search) throw new ToolError('DISABLED', '장소 검색 인증 정보(NAVER_API_HUB_CLIENT_ID, NAVER_API_HUB_CLIENT_SECRET)가 없어요');
-    const u = new URL('/search/v1/local', this.search.base);
-    u.searchParams.set('query', query);
-    u.searchParams.set('display', String(Math.min(5, Math.max(1, display))));
-    u.searchParams.set('sort', sort);
-    const j = await this.getJson(u.toString(), { 'X-NCP-APIGW-API-KEY-ID': this.search.clientId, 'X-NCP-APIGW-API-KEY': this.search.clientSecret, Accept: 'application/json' }, '장소 검색');
-    return (j.items || []).map((it: { title: string; category?: string; address?: string; roadAddress?: string; mapx: string; mapy: string; link?: string }) => ({
-      name: stripTags(it.title),
-      category: it.category || '',
-      address: it.roadAddress || it.address || '',
-      lat: hubCoord(it.mapy),
-      lng: hubCoord(it.mapx),
-      ...(it.link ? { link: it.link } : {}),
-    })).filter((p: Point) => Number.isFinite(p.lat) && Number.isFinite(p.lng));
-  }
-
-  // 문자열(주소 · 장소 이름 · "위도,경도") 또는 좌표 → 좌표. 못 찾으면 null (추측하지 않는다)
+  // 문자열(주소 · "위도,경도") 또는 좌표 → 좌표. 못 찾으면 null (추측하지 않는다)
   async resolve(input: PointInput): Promise<Point | null> {
     if (typeof input !== 'string') return { lat: input.lat, lng: input.lng, ...(input.name ? { name: input.name } : {}) };
     const s = input.trim();
@@ -155,10 +128,6 @@ export class MapService {
         // 링크 이름은 찾아낸 주소로 (일정 원문은 input에 남김 · 2026-12-19)
         if (hits.length) return { ...hits[0], ...(hits[0].address ? {} : { name: q }), input: s };
       }
-    }
-    if (this.search) {
-      const hits = await this.places(s, 1);
-      if (hits.length) return { lat: hits[0].lat, lng: hits[0].lng, name: hits[0].name, address: hits[0].address, input: s };
     }
     return null;
   }

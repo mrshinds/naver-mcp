@@ -5,6 +5,7 @@ import { connect } from './helpers.mjs';
 
 const NAVER = { NAVER_ID: 'tester', NAVER_APP_PASSWORD: 'x' };
 const MAPS = { NAVER_MAPS_CLIENT_ID: 'a', NAVER_MAPS_CLIENT_SECRET: 'b' };
+// 0.4.0에서 뺀 장소 검색 열쇠. 남아 있어도 아무 도구도 켜지 않는다
 const HUB = { NAVER_API_HUB_CLIENT_ID: 'c', NAVER_API_HUB_CLIENT_SECRET: 'd' };
 
 const MAIL = ['mail_create_draft', 'mail_get_attachment', 'mail_list_folders', 'mail_read', 'mail_search', 'mail_thread'];
@@ -41,8 +42,8 @@ test('지도 열쇠만 → 지도 도구', async () => {
   assert.deepEqual(await toolsWith(MAPS), ['map_driving_route', 'map_geocode', 'map_reverse_geocode', 'map_route_links']);
 });
 
-test('장소 검색 열쇠만 → 장소 검색 · 링크', async () => {
-  assert.deepEqual(await toolsWith(HUB), ['map_route_links', 'place_search']);
+test('예전 장소 검색 열쇠만 있으면 켜지는 도구가 없음', async () => {
+  assert.deepEqual(await toolsWith(HUB), []);
 });
 
 test('달력 + 지도 → 묶음 기능', async () => {
@@ -65,7 +66,7 @@ test('읽기 도구는 readOnlyHint, 쓰기 도구는 아님', async () => {
   try {
     const list = (await s.client.listTools()).tools;
     const ro = list.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name);
-    for (const n of ['mail_search', 'mail_read', 'calendar_events', 'map_geocode', 'place_search', 'plan_departure']) assert.ok(ro.includes(n), n);
+    for (const n of ['mail_search', 'mail_read', 'calendar_events', 'map_geocode', 'plan_departure']) assert.ok(ro.includes(n), n);
     for (const n of ['mail_create_draft', 'calendar_create_event', 'calendar_update_event']) assert.ok(!ro.includes(n), n);
   } finally { await s.close(); }
 });

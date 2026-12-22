@@ -111,6 +111,25 @@ test('대화 묶음 · 보낸메일함에서 시작해도 받은 메일까지 �
   } finally { await s.close(); }
 });
 
+test('대화 묶음 · 첫 메일이 IMAP에 안 보여도 같은 References를 가진 답장끼리 묶음', async () => {
+  const mk = (id, extra, day) => composed({ from: 'a@example.com', to: 'tester@example.com', subject: 'Re: 오래된 논의', text: id, messageId: `<${id}@example.com>`, date: new Date(`2026-12-${day}T01:00:00Z`), ...extra });
+  const old = '<gone@example.com>'; // 최근 1,000통 밖이라 서버가 주지 않는 메일
+  const box = await startImap({ user: USER, password: PASS, mailboxes: [{ name: 'INBOX', messages: [
+    { raw: await mk('r1', { inReplyTo: old, references: old }, '10') },
+    { raw: await mk('r2', { inReplyTo: '<r1@example.com>', references: `${old} <r1@example.com>` }, '11') },
+    { raw: await mk('r3', { inReplyTo: old }, '12') },
+    { raw: await mk('x1', { inReplyTo: '<other@example.com>' }, '13') },
+  ] }] });
+  const s = await connect(env({ NAVER_MCP_IMAP_PORT: String(box.port) }));
+  try {
+    for (const uid of [1, 2, 3]) {
+      const r = await s.call('mail_thread', { uid });
+      assert.equal(r.isError, false, r.text);
+      assert.deepEqual(r.data.messages.map((m) => m.uid), [1, 2, 3], `uid ${uid}에서 시작`);
+    }
+  } finally { await s.close(); await box.close(); }
+});
+
 test('첨부 받기', async () => {
   const s = await connect(env());
   try {

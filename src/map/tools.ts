@@ -5,13 +5,13 @@ import { routeLinks } from './links.js';
 import { ok, run, ToolError } from '../util.js';
 
 export const pointSchema = z.union([
-  z.string().describe('주소, 장소 이름, "위도,경도" 중 하나'),
+  z.string().describe('주소나 "위도,경도". 가게나 건물 이름만으로는 찾지 못해요'),
   z.object({ lat: z.number(), lng: z.number(), name: z.string().optional() }),
 ]);
 
 export async function mustResolve(map: MapService, input: PointInput, what: string): Promise<Point> {
   const p = await map.resolve(input);
-  if (!p) throw new ToolError('PLACE_NOT_FOUND', `${what} 장소를 찾지 못했어요. 주소나 가게 이름을 조금 더 자세히 넣어 주세요.`);
+  if (!p) throw new ToolError('PLACE_NOT_FOUND', `${what} 장소를 찾지 못했어요. 가게나 건물 이름 대신 도로명 주소를 넣어 주세요.`);
   return p;
 }
 
@@ -19,7 +19,7 @@ export function registerMapTools(server: McpServer, map: MapService) {
   if (map.hasMaps) {
     server.registerTool('map_geocode', {
       title: '주소로 위치 찾기',
-      description: '주소로 위치(위도, 경도)를 찾아요. 도로명 주소와 지번 주소를 받아요. 가게나 건물 이름은 place_search로 찾아요.',
+      description: '주소로 위치(위도, 경도)를 찾아요. 도로명 주소와 지번 주소를 받아요. 가게나 건물 이름으로는 찾지 못해요.',
       inputSchema: { address: z.string().min(1) },
       annotations: { readOnlyHint: true, openWorldHint: true },
     }, async (a) => run(async () => {
@@ -56,23 +56,7 @@ export function registerMapTools(server: McpServer, map: MapService) {
     }));
   }
 
-  if (map.hasSearch) {
-    server.registerTool('place_search', {
-      title: '장소 찾기',
-      description: '가게, 기관, 건물 이름으로 장소를 찾아 주소와 위치를 알려 줘요. 한 번에 5곳까지 찾아요.',
-      inputSchema: {
-        query: z.string().min(1),
-        display: z.number().int().min(1).max(5).optional().describe('개수 (기본값 5)'),
-        sort: z.enum(['random', 'comment']).optional().describe('random 정확도순(기본값), comment 리뷰 많은 순'),
-      },
-      annotations: { readOnlyHint: true, openWorldHint: true },
-    }, async (a) => run(async () => {
-      const hits = await map.places(a.query, a.display ?? 5, a.sort ?? 'random');
-      return ok({ count: hits.length, places: hits });
-    }));
-  }
-
-  if (map.hasMaps || map.hasSearch) {
+  if (map.hasMaps) {
     server.registerTool('map_route_links', {
       title: '길찾기 링크 만들기',
       description: '네이버 지도 앱에서 자동차, 대중교통, 도보 길찾기를 바로 여는 링크(nmap://)와 웹 링크를 만들어요. 출발지를 비우면 앱이 지금 위치에서 출발해요. 자동차 앱 링크에는 경유지가 5곳까지 들어가요. 걸리는 시간은 계산하지 않아요.',

@@ -21,7 +21,6 @@ export function createServer(cfg: Config) {
   if (cfg.mail) enabled.push(cfg.mail.allowSend ? '메일(보내기 허용)' : '메일');
   if (cfg.calendar) enabled.push(cfg.calendar.allowDelete ? '캘린더(삭제 허용)' : '캘린더');
   if (cfg.maps) enabled.push('지도');
-  if (cfg.search) enabled.push('장소 검색');
 
   const server = new McpServer(
     { name: 'naver-mcp', version: VERSION },
@@ -39,7 +38,7 @@ export function createServer(cfg: Config) {
 
   let mail: MailService | null = null;
   let cal: CalendarService | null = null;
-  const map = new MapService(cfg.maps, cfg.search);
+  const map = new MapService(cfg.maps);
 
   if (cfg.mail) {
     mail = new MailService(cfg.mail);
