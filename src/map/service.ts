@@ -2,11 +2,12 @@
 // 장소 이름 검색(NAVER API HUB 검색 API)은 쓰지 않는다. 이용약관이 검색 결과를 AI에 입력하는 것을 금지한다 (2026-09-20 시행)
 // 응답은 저장하거나 캐시하지 않는다.
 
-import type { Config } from '../config.js';
+import { placeKey, type Config, type Place } from '../config.js';
 import { ToolError } from '../util.js';
 
 // input: 사람이 준 원래 글(일정 장소 칸 등). 링크 이름에는 쓰지 않는다
-export interface Point { lat: number; lng: number; name?: string; address?: string; input?: string }
+// place: 자주 가는 곳으로 등록해 둔 이름으로 찾았을 때 그 이름
+export interface Point { lat: number; lng: number; name?: string; address?: string; input?: string; place?: string }
 export type PointInput = string | { lat: number; lng: number; name?: string };
 
 type Fetch = typeof globalThis.fetch;
@@ -51,6 +52,7 @@ export type DirectionsOption = typeof DIRECTIONS_OPTIONS[number];
 export class MapService {
   constructor(
     private maps: Config['maps'],
+    private places: Place[] = [],
     private fetchImpl: Fetch = globalThis.fetch,
   ) {}
 
@@ -122,6 +124,21 @@ export class MapService {
     if (!s) return null;
     const c = parseCoord(s);
     if (c) return c;
+    const saved = this.savedPlace(s);
+    if (saved) {
+      const p = parseCoord(saved.address) ?? await this.lookup(saved.address);
+      if (!p) throw new ToolError('PLACE_NOT_FOUND', `자주 가는 곳 「${saved.name}」의 주소를 찾지 못했어요. 설정의 「자주 가는 곳」에 도로명 주소가 맞게 적혀 있는지 확인해 주세요.`);
+      return { ...p, input: s, place: saved.name };
+    }
+    return this.lookup(s);
+  }
+
+  savedPlace(name: string): Place | null {
+    const k = placeKey(name);
+    return this.places.find((p) => placeKey(p.name) === k) ?? null;
+  }
+
+  private async lookup(s: string): Promise<Point | null> {
     if (this.maps) {
       for (const q of addressVariants(s)) {
         const hits = await this.geocode(q);

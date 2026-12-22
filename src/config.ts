@@ -10,6 +10,8 @@ export interface Config {
     allowSend: boolean;
     draftsFolder: string | null;
     downloadDir: string | null;
+    attachDir: string | null;
+    allowOrganize: boolean;
   };
   calendar: null | {
     user: string;
@@ -19,7 +21,12 @@ export interface Config {
   };
   maps: null | { keyId: string; key: string; base: string };
   home: string | null;
+  places: Place[];
+  placeErrors: number;
 }
+
+// 자주 가는 곳: 사용자가 이름을 붙여 둔 주소
+export interface Place { name: string; address: string }
 
 const on = (v: string | undefined) => /^(1|true|yes|on)$/i.test(String(v ?? '').trim());
 const off = (v: string | undefined) => /^(0|false|no|off)$/i.test(String(v ?? '').trim());
@@ -34,6 +41,24 @@ const num = (v: string | undefined, d: number) => {
   return Number.isFinite(n) && n > 0 ? n : d;
 };
 
+// 이름은 띄어쓰기와 대소문자만 무시하고 전체가 같을 때만 같은 곳으로 본다
+export const placeKey = (s: string) => s.normalize('NFC').replace(/\s+/g, '').toLowerCase();
+
+// 「회사=도로명 주소; 학원=도로명 주소」 (줄바꿈으로 나눠도 된다)
+export function parsePlaces(raw: string | null): { places: Place[]; errors: number } {
+  const places: Place[] = [];
+  let errors = 0;
+  for (const part of (raw ?? '').split(/[;\n]/)) {
+    if (!part.trim()) continue;
+    const i = part.indexOf('=');
+    const name = part.slice(0, Math.max(i, 0)).trim();
+    const address = i < 0 ? '' : part.slice(i + 1).trim();
+    if (!name || !address || places.some((p) => placeKey(p.name) === placeKey(name))) { errors++; continue; }
+    places.push({ name, address });
+  }
+  return { places, errors };
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const user = val(env.NAVER_ID);
   const password = val(env.NAVER_APP_PASSWORD);
@@ -41,6 +66,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 
   const mapsId = val(env.NAVER_MAPS_CLIENT_ID);
   const mapsKey = val(env.NAVER_MAPS_CLIENT_SECRET);
+  const { places, errors: placeErrors } = parsePlaces(val(env.NAVER_MCP_PLACES));
 
   return {
     timeZone: val(env.NAVER_MCP_TIMEZONE) ?? 'Asia/Seoul',
@@ -60,6 +86,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
           allowSend: on(env.NAVER_MCP_ALLOW_SEND),
           draftsFolder: val(env.NAVER_MCP_DRAFTS_FOLDER),
           downloadDir: val(env.NAVER_MCP_DOWNLOAD_DIR),
+          attachDir: val(env.NAVER_MCP_ATTACH_DIR),
+          allowOrganize: on(env.NAVER_MCP_ALLOW_ORGANIZE),
         }
       : null,
     calendar: naver && !off(env.NAVER_MCP_CALENDAR)
@@ -73,5 +101,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       ? { keyId: mapsId, key: mapsKey, base: val(env.NAVER_MCP_MAPS_BASE) ?? 'https://maps.apigw.ntruss.com' }
       : null,
     home: val(env.NAVER_MCP_HOME),
+    places,
+    placeErrors,
   };
 }

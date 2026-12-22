@@ -75,6 +75,8 @@ export function startCalDAV({ user, password, calendars }) {
       const cur = cal.items.get(file);
       if (req.headers['if-none-match'] === '*' && cur) { res.writeHead(412); return res.end(); }
       if (req.headers['if-match'] && (!cur || cur.etag !== req.headers['if-match'])) { res.writeHead(412); return res.end(); }
+      // 서버가 저장하면서 내용을 바꾸는 상황을 흉내 내는 시험 장치
+      if (state.onPut) body = state.onPut(body);
       const etag = etagOf(body);
       const uid = (body.match(/^UID:(.+)$/m) || [])[1]?.trim();
       const stored = !cur && uid ? `${uid}.ics` : file;

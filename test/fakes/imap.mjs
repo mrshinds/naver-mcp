@@ -122,7 +122,7 @@ function inSet(set, n, max) {
   });
 }
 
-export async function startImap({ user, password, mailboxes }) {
+export async function startImap({ user, password, mailboxes, move = true }) {
   // mailboxes: [{ name, specialUse, messages: [{ raw: Buffer, flags: [], date }] }]
   const boxes = [];
   for (const mb of mailboxes) {
@@ -167,7 +167,8 @@ export async function startImap({ user, password, mailboxes }) {
         case 'BEFORE': return msg.date.getTime() < parseSearchDate(arg());
         case 'ON': { const d = parseSearchDate(arg()); return msg.date.getTime() >= d && msg.date.getTime() < d + 86400000; }
         case 'UID': return inSet(arg(), msg.uid, box.uidNext - 1);
-        case 'HEADER': { const f = arg().toLowerCase(); const v = arg().toLowerCase(); return String(msg.headers.get(f) || '').toLowerCase().includes(v); }
+        // 네이버 IMAP처럼 헤더 값의 대소문자를 구분한다 (2026-12-23 실측)
+        case 'HEADER': { const f = arg().toLowerCase(); const v = arg(); return String(msg.headers.get(f) || '').includes(v); }
         case 'NOT': return !one();
         // 네이버 IMAP처럼 OR 검색에는 결과를 주지 않는다 (2026-12-18 실측)
         case 'OR': { one(); one(); return false; }
@@ -188,7 +189,7 @@ export async function startImap({ user, password, mailboxes }) {
     let selected = null;
     let readOnly = false;
     const send = (x) => sock.write(Buffer.isBuffer(x) ? x : Buffer.from(x, 'utf8'));
-    send('* OK [CAPABILITY IMAP4rev1 LITERAL+ UIDPLUS ID] fake imap ready\r\n');
+    send(`* OK [CAPABILITY IMAP4rev1 LITERAL+ UIDPLUS ID${move ? ' MOVE' : ''}] fake imap ready\r\n`);
 
     const handle = async (parts) => {
       const toks = tokenize(parts);
@@ -201,11 +202,11 @@ export async function startImap({ user, password, mailboxes }) {
       const done = (t = 'OK done') => send(`${tag} ${t}\r\n`);
       try {
         switch (cmd) {
-          case 'CAPABILITY': send('* CAPABILITY IMAP4rev1 LITERAL+ UIDPLUS ID\r\n'); return done();
+          case 'CAPABILITY': send(`* CAPABILITY IMAP4rev1 LITERAL+ UIDPLUS ID${move ? ' MOVE' : ''}\r\n`); return done();
           case 'NOOP': return done();
           case 'ID': send('* ID NIL\r\n'); return done();
           case 'LOGIN': {
-            if (str(toks[0]) === user && str(toks[1]) === password) { authed = true; return done('OK [CAPABILITY IMAP4rev1 LITERAL+ UIDPLUS ID] logged in'); }
+            if (str(toks[0]) === user && str(toks[1]) === password) { authed = true; return done(`OK [CAPABILITY IMAP4rev1 LITERAL+ UIDPLUS ID${move ? ' MOVE' : ''}] logged in`); }
             return done('NO [AUTHENTICATIONFAILED] Invalid credentials');
           }
           case 'LOGOUT': send('* BYE bye\r\n'); done(); sock.end(); return;
@@ -272,6 +273,39 @@ export async function startImap({ user, password, mailboxes }) {
               parts2.push(')\r\n');
               send(render(parts2));
             }
+            return done();
+          }
+          case 'STORE': {
+            if (!selected || readOnly) return done('NO read-only');
+            const op = str(toks[1]).toUpperCase();
+            const flags = (Array.isArray(toks[2]) ? toks[2] : [toks[2]]).map(str);
+            const max = uidMode ? selected.uidNext - 1 : selected.messages.length;
+            selected.messages.forEach((m, i) => {
+              if (!inSet(str(toks[0]), uidMode ? m.uid : i + 1, max)) return;
+              for (const f of flags) { if (op.startsWith('+')) m.flags.add(f); else if (op.startsWith('-')) m.flags.delete(f); }
+              if (!op.includes('SILENT')) send(`* ${i + 1} FETCH (UID ${m.uid} FLAGS (${[...m.flags].join(' ')}))\r\n`);
+            });
+            return done();
+          }
+          case 'MOVE': {
+            if (!move) return done('BAD unknown command');
+            if (!selected || readOnly) return done('NO read-only');
+            const b = boxes.find((x) => x.name === utf7Decode(str(toks[1])));
+            if (!b) return done('NO [TRYCREATE] no such mailbox');
+            // 네이버처럼 임시보관함과 보낸메일함으로 옮기는 것은 거절한다 (2026-12-23 실측)
+            if (['\\Drafts', '\\Sent'].includes(b.specialUse)) return done('NO cannot move to this mailbox');
+            const max = uidMode ? selected.uidNext - 1 : selected.messages.length;
+            const hit = selected.messages.filter((m, i) => inSet(str(toks[0]), uidMode ? m.uid : i + 1, max));
+            const from = hit.map((m) => m.uid);
+            const to = [];
+            for (const m of hit) {
+              const seq = selected.messages.indexOf(m) + 1;
+              selected.messages.splice(seq - 1, 1);
+              b.messages.push({ ...m, uid: b.uidNext });
+              to.push(b.uidNext++);
+            }
+            if (hit.length) send(`* OK [COPYUID 1 ${from.join(',')} ${to.join(',')}] moved\r\n`);
+            hit.forEach(() => send('* 1 EXPUNGE\r\n'));
             return done();
           }
           case 'APPEND': {

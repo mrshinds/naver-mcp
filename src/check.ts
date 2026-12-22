@@ -3,6 +3,7 @@
 
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { stat } from 'node:fs/promises';
 import type { Config } from './config.js';
 import { MailService } from './mail/service.js';
 import { NaverCalDAV } from './calendar/caldav.js';
@@ -52,7 +53,42 @@ async function checkMail(cfg: Config): Promise<CheckItem[]> {
       out.push({ feature: '메일 보내기', status: 'fail', detail: e.message, fix: e.code === 'NAVER_AUTH' ? FIX.imap : '인터넷 연결을 확인해 주세요.' });
     }
   }
+  const dir = cfg.mail.attachDir;
+  if (!dir) {
+    out.push({ feature: '파일 첨부', status: 'off', detail: '「첨부할 파일 폴더」를 정하면 메일에 파일을 붙일 수 있어요' });
+  } else {
+    const there = await stat(dir).then((s) => s.isDirectory(), () => false);
+    out.push(there
+      ? { feature: '파일 첨부', status: 'ok', detail: '정해 둔 폴더의 파일을 붙일 수 있어요' }
+      : { feature: '파일 첨부', status: 'warn', detail: '「첨부할 파일 폴더」를 찾지 못했어요', fix: '설정에서 폴더를 다시 골라 주세요.' });
+  }
+  out.push(cfg.mail.allowOrganize
+    ? { feature: '메일 정리', status: 'ok', detail: '메일을 옮기고 읽음과 별표를 바꿀 수 있어요' }
+    : { feature: '메일 정리', status: 'off', detail: '「메일 정리 허용」을 켜면 메일을 옮기거나 읽음으로 바꿀 수 있어요' });
   return out;
+}
+
+// 등록한 주소를 찾을 수 있는지만 본다. 주소는 결과에 넣지 않는다
+async function checkPlaces(cfg: Config): Promise<CheckItem[]> {
+  const feature = '자주 가는 곳';
+  const fix = '설정의 「자주 가는 곳」에 「회사=도로명 주소; 학원=도로명 주소」 꼴로 적어 주세요.';
+  if (!cfg.places.length && !cfg.placeErrors) return [{ feature, status: 'off', detail: '등록하면 주소 대신 「회사」 같은 이름을 쓸 수 있어요' }];
+  if (!cfg.maps) return [{ feature, status: 'warn', detail: '지도 인증 정보가 있어야 쓸 수 있어요' }];
+  const map = new MapService(cfg.maps, cfg.places);
+  const bad: string[] = [];
+  for (const p of cfg.places) {
+    try {
+      await withTimeout(map.resolve(p.name));
+    } catch (err) {
+      const e = why(err);
+      if (e.code !== 'PLACE_NOT_FOUND') return [{ feature, status: 'warn', detail: '지도 연결에 오류가 있어 확인하지 못했어요' }];
+      bad.push(p.name);
+    }
+  }
+  const good = cfg.places.length - bad.length;
+  if (!bad.length && !cfg.placeErrors) return [{ feature, status: 'ok', detail: `${good}곳의 주소를 찾았어요` }];
+  const parts = [bad.length ? `주소를 찾지 못한 곳: ${bad.join(', ')}` : '', cfg.placeErrors ? `읽지 못한 항목 ${cfg.placeErrors}개` : ''].filter(Boolean);
+  return [{ feature, status: 'warn', detail: parts.join(' · '), fix }];
 }
 
 async function checkCalendar(cfg: Config): Promise<CheckItem[]> {
@@ -91,7 +127,7 @@ async function checkMaps(cfg: Config): Promise<CheckItem[]> {
 }
 
 export async function runChecks(cfg: Config): Promise<CheckItem[]> {
-  const [mail, cal, maps] = await Promise.all([checkMail(cfg), checkCalendar(cfg), checkMaps(cfg)]);
+  const [mail, cal, maps, places] = await Promise.all([checkMail(cfg), checkCalendar(cfg), checkMaps(cfg), checkPlaces(cfg)]);
   const items = [...mail, ...cal, ...maps];
   const calOk = cal.some((x) => x.status === 'ok');
   const mapsOk = maps.some((x) => x.feature === '지도' && x.status === 'ok');
@@ -104,6 +140,7 @@ export async function runChecks(cfg: Config): Promise<CheckItem[]> {
   } else {
     items.push({ feature: '출발 시각', status: 'ok', detail: '출발지가 설정돼 있어요' });
   }
+  items.push(...places);
   return items;
 }
 

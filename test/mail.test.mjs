@@ -1,5 +1,9 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, truncateSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { simpleParser } from 'mailparser';
 import { SMTPServer } from 'smtp-server';
 import { startImap } from './fakes/imap.mjs';
 import { connect, composed, legacyKorean, USER, PASS } from './helpers.mjs';
@@ -133,6 +137,7 @@ test('대화 묶음 · 첫 메일이 IMAP에 안 보여도 같은 References를 
       assert.deepEqual(r.data.messages.map((m) => m.uid), [1, 2, 3], `uid ${uid}에서 시작`);
       assert.equal(r.data.missingEarlier, 1, `uid ${uid}: 못 찾은 앞 메일 수`);
       assert.match(r.data.note, /앞 메일 1통은 찾지 못했어요/);
+      assert.deepEqual(r.data.missingIds, [old], '못 찾은 메일의 고유 번호');
     }
   } finally { await s.close(); await box.close(); }
 });
@@ -208,4 +213,205 @@ test('로그인 실패 문구 — 비밀번호 · 내용이 오류문에 없음'
     assert.ok(!r.text.includes('wrong-secret-value'));
     assert.ok(!s.stderr().includes('wrong-secret-value'));
   } finally { await s.close(); }
+});
+
+test('대화 묶음 · 제목이 바뀐 앞 메일과 뒤 답장도 이음 · 상관없는 메일은 빠짐', async () => {
+  const mk = (id, subject, day, extra = {}) => composed({ from: 'a@example.com', to: 'tester@example.com', subject, text: id, messageId: `<${id}@example.com>`, date: new Date(`2026-12-${day}T01:00:00Z`), ...extra });
+  const box = await startImap({ user: USER, password: PASS, mailboxes: [
+    { name: 'INBOX', messages: [
+      { raw: await mk('p1', '처음 제목', '01') },
+      { raw: await mk('p3', '새로 붙인 제목', '03', { inReplyTo: '<p2@example.com>', references: '<p1@example.com> <p2@example.com>' }) },
+      { raw: await mk('p4', '또 바꾼 제목', '04', { inReplyTo: '<p3@example.com>', references: '<p1@example.com> <p2@example.com> <p3@example.com>' }) },
+      { raw: await mk('z1', '상관없는 메일', '05') },
+    ] },
+    { name: '보낸메일함', specialUse: '\\Sent', messages: [{ raw: await mk('p2', 'Re: 처음 제목', '02', { inReplyTo: '<p1@example.com>', references: '<p1@example.com>' }) }] },
+  ] });
+  const s = await connect(env({ NAVER_MCP_IMAP_PORT: String(box.port) }));
+  try {
+    for (const [folder, uid] of [['INBOX', 1], ['보낸메일함', 1], ['INBOX', 2], ['INBOX', 3]]) {
+      const r = await s.call('mail_thread', { folder, uid });
+      assert.equal(r.isError, false, r.text);
+      assert.deepEqual(r.data.messages.map((m) => `${m.folder}:${m.uid}`), ['INBOX:1', '보낸메일함:1', 'INBOX:2', 'INBOX:3'], `${folder} ${uid}에서 시작`);
+      assert.equal(r.data.missingEarlier, 0);
+      assert.equal(r.data.missingIds, undefined);
+    }
+  } finally { await s.close(); await box.close(); }
+});
+
+test('대화 묶음 · References 없이 In-Reply-To만 있는 바뀐 제목도 고유 번호로 거슬러 찾음', async () => {
+  const mk = (id, subject, day, extra = {}) => composed({ from: 'a@example.com', to: 'tester@example.com', subject, text: id, messageId: `<${id}@example.com>`, date: new Date(`2026-12-${day}T01:00:00Z`), ...extra });
+  const box = await startImap({ user: USER, password: PASS, mailboxes: [{ name: 'INBOX', messages: [
+    { raw: await mk('q1', '하나', '01') },
+    { raw: await mk('q2', '둘', '02', { inReplyTo: '<q1@example.com>' }) },
+    { raw: await mk('q3', '셋', '03', { inReplyTo: '<q2@example.com>' }) },
+    { raw: await mk('q4', '하나의 다른 답', '04', { inReplyTo: '<q1@example.com>' }) },
+  ] }] });
+  const s = await connect(env({ NAVER_MCP_IMAP_PORT: String(box.port) }));
+  try {
+    const r = await s.call('mail_thread', { uid: 3 });
+    assert.deepEqual(r.data.messages.map((m) => m.uid), [1, 2, 3, 4], r.text);
+    assert.equal(r.data.missingEarlier, 0);
+  } finally { await s.close(); await box.close(); }
+});
+
+// ── 파일 첨부 ──
+const outside = mkdtempSync(path.join(tmpdir(), 'naver-mcp-out-'));
+const attachDir = path.join(outside, 'attach');
+mkdirSync(path.join(attachDir, '하위'), { recursive: true });
+mkdirSync(path.join(outside, 'attach-other'));
+writeFileSync(path.join(outside, 'secret.txt'), '밖에 있는 비밀');
+writeFileSync(path.join(outside, 'attach-other', 'near.txt'), '이름이 비슷한 폴더');
+writeFileSync(path.join(attachDir, '가상 견적서 (최종).txt'), '견적 내용');
+writeFileSync(path.join(attachDir, '하위', '표.csv'), 'a,b\n1,2\n');
+writeFileSync(path.join(attachDir, '.hidden'), '숨긴 파일');
+symlinkSync(path.join(outside, 'secret.txt'), path.join(attachDir, 'link.txt'));
+symlinkSync(outside, path.join(attachDir, 'linkdir'));
+writeFileSync(path.join(attachDir, 'big.bin'), '');
+truncateSync(path.join(attachDir, 'big.bin'), 30 * 1024 * 1024);
+
+test('첨부 — 한글 파일 이름과 하위 폴더 파일을 임시저장 · 발송에 붙임', async () => {
+  const s = await connect(env({ NAVER_MCP_ATTACH_DIR: attachDir, NAVER_MCP_ALLOW_SEND: 'true' }));
+  try {
+    const names = ['가상 견적서 (최종).txt'.normalize('NFD'), '하위/표.csv'];
+    const r = await s.call('mail_create_draft', { to: ['colleague@example.com'], subject: '첨부 시험', text: '파일을 붙입니다', attachments: names });
+    assert.equal(r.isError, false, r.text);
+    assert.deepEqual(r.data.attachments.map((a) => a.filename), ['가상 견적서 (최종).txt', '표.csv']);
+    const box = imap.boxes.find((b) => b.name === '임시보관함');
+    const p = await simpleParser(box.messages.at(-1).raw);
+    assert.deepEqual(p.attachments.map((a) => a.filename), ['가상 견적서 (최종).txt', '표.csv']);
+    assert.equal(p.attachments[0].content.toString(), '견적 내용');
+    const before = sent.length;
+    const full = await s.call('mail_send', { to: ['tester@example.com'], subject: '첨부 발송', text: '본문', attachments: [path.join(attachDir, '하위', '표.csv')] });
+    assert.equal(full.isError, false, full.text);
+    assert.equal(sent.length, before + 1);
+    assert.equal((await simpleParser(sent.at(-1).raw)).attachments[0].filename, '표.csv');
+  } finally { await s.close(); }
+});
+
+test('첨부 — 폴더 밖 파일은 어떤 길로도 붙지 않음', async () => {
+  const s = await connect(env({ NAVER_MCP_ATTACH_DIR: attachDir, NAVER_MCP_ALLOW_SEND: 'true' }));
+  try {
+    const box = imap.boxes.find((b) => b.name === '임시보관함');
+    const drafts = box.messages.length;
+    const mails = sent.length;
+    for (const bad of ['../secret.txt', path.join(outside, 'secret.txt'), 'link.txt', 'linkdir/secret.txt', '하위/../../secret.txt', '../attach-other/near.txt', '.hidden', '/etc/hostname', '../없는파일.txt', '', '.']) {
+      for (const tool of ['mail_create_draft', 'mail_send']) {
+        const r = await s.call(tool, { to: ['colleague@example.com'], subject: 'x', text: 'y', attachments: [bad] });
+        assert.equal(r.isError, true, `${tool} ${bad}`);
+        assert.match(r.text, /OUTSIDE_FOLDER/, `${tool} ${bad}: ${r.text}`);
+        assert.ok(!r.text.includes('secret'), '폴더 밖 파일 이름이나 유무를 알려 주지 않음');
+      }
+    }
+    assert.equal(box.messages.length, drafts, '임시저장된 메일 없음');
+    assert.equal(sent.length, mails, '보낸 메일 없음');
+  } finally { await s.close(); }
+});
+
+test('첨부 — 없는 파일이면 있는 파일을 알려 줌 · 폴더는 거절 · 너무 크면 보내기 전에 거절', async () => {
+  const s = await connect(env({ NAVER_MCP_ATTACH_DIR: attachDir }));
+  try {
+    const none = await s.call('mail_create_draft', { to: ['a@example.com'], subject: 'x', text: 'y', attachments: ['없는 파일.pdf'] });
+    assert.match(none.text, /NOT_FOUND.*가상 견적서 \(최종\)\.txt/);
+    assert.ok(!none.text.includes('.hidden'));
+    const dir = await s.call('mail_create_draft', { to: ['a@example.com'], subject: 'x', text: 'y', attachments: ['하위'] });
+    assert.match(dir.text, /폴더는 붙일 수 없어요/);
+    const big = await s.call('mail_create_draft', { to: ['a@example.com'], subject: 'x', text: 'y', attachments: ['big.bin'] });
+    assert.match(big.text, /TOO_LARGE.*41\.1MB.*38\.0MB/);
+  } finally { await s.close(); }
+});
+
+test('첨부 — 폴더를 정하지 않으면 붙일 칸이 없음', async () => {
+  const off = await connect(env());
+  const on = await connect(env({ NAVER_MCP_ATTACH_DIR: attachDir }));
+  try {
+    const shape = async (s) => (await s.client.listTools()).tools.find((t) => t.name === 'mail_create_draft');
+    assert.equal((await shape(off)).inputSchema.properties.attachments, undefined);
+    assert.match((await shape(off)).description, /파일은 붙일 수 없어요/);
+    assert.ok((await shape(on)).inputSchema.properties.attachments);
+  } finally { await off.close(); await on.close(); }
+});
+
+// ── 메일 정리 ──
+const tidyBox = async (extra = {}) => startImap({ user: USER, password: PASS, ...extra, mailboxes: [
+  { name: 'INBOX', messages: await Promise.all([1, 2, 3].map(async (n) => ({ raw: await composed({ from: 'news@example.com', to: 'tester@example.com', subject: `소식지 ${n}`, text: 'x', messageId: `<n${n}@example.com>` }) }))) },
+  { name: '소식', messages: [{ raw: await composed({ from: 'x@example.com', subject: '먼저 있던 메일', text: 'x' }) }] },
+  { name: '휴지통', specialUse: '\\Trash', messages: [] },
+  { name: '보낸메일함', specialUse: '\\Sent', messages: [{ raw: await composed({ from: 'tester@example.com', to: 'x@example.com', subject: '보낸 메일', text: 'x' }) }] },
+  { name: '임시보관함', messages: [] },
+] });
+
+test('메일 옮기기 — 새 uid를 돌려주고, 그 uid로 되돌릴 수 있음', async () => {
+  const box = await tidyBox();
+  const s = await connect(env({ NAVER_MCP_IMAP_PORT: String(box.port), NAVER_MCP_ALLOW_ORGANIZE: 'true' }));
+  const names = (n) => box.boxes.find((b) => b.name === n).messages.map((m) => m.search.subject);
+  try {
+    const r = await s.call('mail_move', { uids: [1, 3, 99], to: '소식' });
+    assert.equal(r.isError, false, r.text);
+    assert.deepEqual(r.data.messages.map((m) => [m.uid, m.newUid, m.subject]), [[1, 2, '소식지 1'], [3, 3, '소식지 3']]);
+    assert.deepEqual(r.data.notFound, [99]);
+    assert.deepEqual(names('INBOX'), ['소식지 2']);
+    const back = await s.call('mail_move', { folder: '소식', uids: r.data.messages.map((m) => m.newUid), to: 'INBOX' });
+    assert.equal(back.isError, false, back.text);
+    assert.deepEqual(names('INBOX').sort(), ['소식지 1', '소식지 2', '소식지 3']);
+    assert.deepEqual(names('소식'), ['먼저 있던 메일']);
+    const trash = await s.call('mail_move', { uids: [2], to: '휴지통' });
+    assert.match(trash.data.note, /휴지통의 메일은 시간이 지나면/);
+    assert.match((await s.call('mail_move', { uids: [1], to: '없는 편지함' })).text, /NOT_FOUND/);
+    assert.match((await s.call('mail_move', { uids: [1], to: 'INBOX' })).text, /BAD_INPUT/);
+    assert.equal(r.data.reversible, true);
+    // 네이버는 임시보관함과 보낸메일함으로 옮기지 못하게 한다 → 미리 알리고, 꺼낼 때는 되돌릴 수 없다고 밝힌다
+    for (const to of ['보낸메일함', '임시보관함']) assert.match((await s.call('mail_move', { uids: [1], to })).text, /UNSUPPORTED.*옮기지 못하게/);
+    const out = await s.call('mail_move', { folder: '보낸메일함', uids: [1], to: '소식' });
+    assert.equal(out.data.reversible, false);
+    assert.match(out.data.note, /되돌릴 수 없어요/);
+    assert.equal((await s.call('mail_move', { uids: Array.from({ length: 51 }, (_, i) => i + 1), to: '소식' })).isError, true, '한 번에 50통까지');
+  } finally { await s.close(); await box.close(); }
+});
+
+test('메일 옮기기 — 서버가 옮기기를 지원하지 않으면 지우는 방식으로 바꾸지 않고 멈춤', async () => {
+  const box = await tidyBox({ move: false });
+  const s = await connect(env({ NAVER_MCP_IMAP_PORT: String(box.port), NAVER_MCP_ALLOW_ORGANIZE: 'true' }));
+  try {
+    assert.match((await s.call('mail_move', { uids: [1], to: '소식' })).text, /UNSUPPORTED/);
+    assert.equal(box.boxes[0].messages.length, 3);
+    assert.ok(!box.log.includes('COPY') && !box.log.includes('EXPUNGE') && !box.log.includes('STORE'));
+  } finally { await s.close(); await box.close(); }
+});
+
+test('읽음 · 별표 바꾸기 — 넣은 항목만 바뀜', async () => {
+  const box = await tidyBox();
+  const s = await connect(env({ NAVER_MCP_IMAP_PORT: String(box.port), NAVER_MCP_ALLOW_ORGANIZE: 'true' }));
+  const flags = (uid) => [...box.boxes[0].messages.find((m) => m.uid === uid).flags].sort();
+  try {
+    const r = await s.call('mail_mark', { uids: [1, 2], read: true, starred: true });
+    assert.equal(r.isError, false, r.text);
+    assert.deepEqual(r.data.messages.map((m) => [m.uid, m.unread, m.starred]), [[1, false, true], [2, false, true]]);
+    await s.call('mail_mark', { uids: [1], starred: false });
+    assert.deepEqual(flags(1), ['\\Seen']);
+    await s.call('mail_mark', { uids: [2], read: false });
+    assert.deepEqual(flags(2), ['\\Flagged']);
+    assert.deepEqual(flags(3), []);
+    assert.match((await s.call('mail_mark', { uids: [1] })).text, /BAD_INPUT/);
+  } finally { await s.close(); await box.close(); }
+});
+
+test('대화 묶음 · 고유 번호의 대소문자를 그대로 써서 찾고, 답장 헤더에도 그대로 넣음', async () => {
+  const mk = (id, subject, day, extra = {}) => composed({ from: 'a@example.com', to: 'tester@example.com', subject, text: 'x', messageId: `<${id}@Mail.Example.com>`, date: new Date(`2026-12-${day}T01:00:00Z`), ...extra });
+  const box = await startImap({ user: USER, password: PASS, mailboxes: [
+    { name: 'INBOX', messages: [
+      { raw: await mk('CAO-Aa1', '처음 제목', '01') },
+      { raw: await mk('CAO-Bb2', '바뀐 제목', '02', { inReplyTo: '<CAO-Aa1@Mail.Example.com>' }) },
+      { raw: await mk('CAO-Cc3', '없는 메일의 답', '03', { inReplyTo: '<Gone-Dd4@Mail.Example.com>' }) },
+    ] },
+    { name: '임시보관함', messages: [] },
+  ] });
+  const s = await connect(env({ NAVER_MCP_IMAP_PORT: String(box.port) }));
+  try {
+    const r = await s.call('mail_thread', { uid: 2 });
+    assert.deepEqual(r.data.messages.map((m) => m.uid), [1, 2], r.text);
+    const gone = await s.call('mail_thread', { uid: 3 });
+    assert.deepEqual(gone.data.missingIds, ['<Gone-Dd4@Mail.Example.com>']);
+    await s.call('mail_create_draft', { to: ['a@example.com'], text: '답장', replyTo: { folder: 'INBOX', uid: 2 } });
+    assert.equal(box.boxes[1].messages[0].headers.get('references'), '<CAO-Bb2@Mail.Example.com>');
+  } finally { await s.close(); await box.close(); }
 });

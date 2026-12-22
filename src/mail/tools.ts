@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { MailService } from './service.js';
+import { ORGANIZE_MAX, type MailService } from './service.js';
+import { FILES_MAX } from './attach.js';
 import { ok, run, ToolError } from '../util.js';
 
 const folder = z.string().optional().describe('편지함 경로 (기본값 INBOX). mail_list_folders의 path');
@@ -20,7 +21,14 @@ const messageShape = {
   replyTo: z.object({ folder: z.string(), uid: z.number().int().positive() }).optional().describe('답장할 메일'),
 };
 
-export function registerMailTools(server: McpServer, mail: MailService, downloadDir: string | null) {
+const attachmentsShape = {
+  attachments: z.array(z.string()).max(FILES_MAX).optional().describe('붙일 파일 이름 목록. 설정한 「첨부할 파일 폴더」에 있는 파일만 붙일 수 있어요'),
+};
+
+export function registerMailTools(server: McpServer, mail: MailService, { downloadDir }: { downloadDir: string | null }) {
+  const writeShape = mail.canAttach ? { ...messageShape, ...attachmentsShape } : messageShape;
+  const attachHint = mail.canAttach ? ' 파일을 붙일 때는 붙일 파일 이름도 사용자에게 보여 줘요.' : ' 파일은 붙일 수 없어요. 붙이려면 사용자가 설정에서 「첨부할 파일 폴더」를 정해야 해요.';
+
   server.registerTool('mail_list_folders', {
     title: '편지함 보기',
     description: '네이버 메일 편지함 목록과 편지함마다 메일 수, 안 읽은 메일 수를 알려 줘요.',
@@ -59,7 +67,7 @@ export function registerMailTools(server: McpServer, mail: MailService, download
 
   server.registerTool('mail_thread', {
     title: '대화 모아 보기',
-    description: '메일 한 통과 답장, 전달로 이어진 메일을 모든 편지함에서 찾아 시간순으로 모아 줘요. 찾지 못한 앞 메일이 있으면 몇 통인지 알려 줘요. 스팸메일함과 휴지통은 includeJunk일 때만 찾아요.',
+    description: '메일 한 통과 답장, 전달로 이어진 메일을 모든 편지함에서 찾아 시간순으로 모아 줘요. 제목이 바뀐 답장도 이어 줘요. 찾지 못한 앞 메일이 있으면 몇 통인지와 고유 번호(missingIds)를 알려 줘요. 스팸메일함과 휴지통은 includeJunk일 때만 찾아요.',
     inputSchema: { folder, uid, limit: z.number().int().min(1).max(100).optional().describe('최대 개수 (기본값 30)'), includeJunk: z.boolean().optional().describe('스팸메일함과 휴지통도 찾을지 (기본값 false)') },
     annotations: { readOnlyHint: true, openWorldHint: true },
   }, async (a) => run(async () => ok(await mail.thread(a.folder ?? 'INBOX', a.uid, a.limit ?? 30, a.includeJunk ?? false))));
@@ -91,17 +99,39 @@ export function registerMailTools(server: McpServer, mail: MailService, download
 
   server.registerTool('mail_create_draft', {
     title: '임시저장하기',
-    description: '메일을 보내지 않고 네이버 메일 임시보관함에 임시저장해요. 사용자가 네이버 메일에서 확인한 뒤 직접 보내요.',
-    inputSchema: messageShape,
+    description: '메일을 보내지 않고 네이버 메일 임시보관함에 임시저장해요. 사용자가 네이버 메일에서 확인한 뒤 직접 보내요.' + attachHint,
+    inputSchema: writeShape,
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   }, async (a) => run(async () => ok(await mail.draft(a))));
 
   if (mail.allowSend) {
     server.registerTool('mail_send', {
       title: '메일 보내기',
-      description: '메일을 바로 보내요. 보낸 메일은 되돌릴 수 없어요. 보내기 전에 받는 사람과 제목, 내용을 사용자에게 보여 주고 확인을 받아야 해요. 확실하지 않으면 mail_create_draft로 임시저장해요.',
-      inputSchema: messageShape,
+      description: '메일을 바로 보내요. 보낸 메일은 되돌릴 수 없어요. 보내기 전에 받는 사람과 제목, 내용을 사용자에게 보여 주고 확인을 받아야 해요. 확실하지 않으면 mail_create_draft로 임시저장해요.' + attachHint,
+      inputSchema: writeShape,
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     }, async (a) => run(async () => ok(await mail.send(a))));
+  }
+
+  if (mail.allowOrganize) {
+    const uids = z.array(z.number().int().positive()).min(1).max(ORGANIZE_MAX).describe(`mail_search가 돌려준 uid 목록 (한 번에 ${ORGANIZE_MAX}통까지)`);
+    server.registerTool('mail_move', {
+      title: '메일 옮기기',
+      description: '메일을 다른 편지함으로 옮겨요. 옮긴 뒤의 uid도 알려 줘서 되돌릴 수 있어요. 다만 임시보관함과 보낸메일함에서 옮긴 메일은 네이버가 막고 있어 되돌릴 수 없으니, 옮기기 전에 사용자에게 알려요. 휴지통으로도 옮길 수 있지만 완전히 삭제하지는 않아요. 옮기기 전에 어떤 메일을 어디로 옮길지 사용자에게 보여 주고 확인을 받아야 해요.',
+      inputSchema: { folder, uids, to: z.string().describe('옮길 편지함 경로. mail_list_folders의 path') },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+    }, async (a) => run(async () => ok(await mail.move(a.folder ?? 'INBOX', a.uids, a.to))));
+
+    server.registerTool('mail_mark', {
+      title: '읽음과 별표 바꾸기',
+      description: '메일의 읽음 표시와 별표를 바꿔요. 넣은 항목만 바뀌어요.',
+      inputSchema: {
+        folder,
+        uids,
+        read: z.boolean().optional().describe('true면 읽음, false면 안 읽음'),
+        starred: z.boolean().optional().describe('true면 별표 달기, false면 별표 떼기'),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    }, async (a) => run(async () => ok(await mail.mark(a.folder ?? 'INBOX', a.uids, { read: a.read, starred: a.starred }))));
   }
 }

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { Config } from '../config.js';
 import { NaverCalDAV, type Calendar } from './caldav.js';
-import { expandResource, viewOf, buildNewIcs, applyUpdate, toUtcMs, todayIn, ruleText, formatInTz, type EventView } from './ics.js';
+import { expandResource, viewOf, buildNewIcs, applyUpdate, toUtcMs, todayIn, ruleText, remindersOf, storedDiffers, formatInTz, REPEAT_FREQ, WEEKDAYS, type EventView } from './ics.js';
 import { ok, run, clip, ToolError } from '../util.js';
 
 export interface EventRow extends Omit<EventView, 'startMs' | 'endMs'> {
@@ -23,6 +23,17 @@ export function splitEventId(eventId: string): { calKey: string; file: string } 
   if (i <= 0 || i === eventId.length - 1) throw new ToolError('BAD_INPUT', 'eventId 꼴이 맞지 않아요. calendar_events가 돌려준 eventId를 그대로 넣어 주세요.');
   return { calKey: eventId.slice(0, i), file: eventId.slice(i + 1) };
 }
+
+const remindersSchema = z.array(z.number().int().min(-1439).max(40320)).max(5)
+  .describe('알림 목록. 시작 몇 분 전인지 분으로 써요 (예: [10, 60]). 종일 일정은 그날 0시가 기준이라 전날 오후 6시는 360, 그날 오전 9시는 -540이에요');
+
+const repeatSchema = z.object({
+  freq: z.enum(REPEAT_FREQ).describe('daily 매일, weekly 매주, monthly 매월, yearly 매년'),
+  interval: z.number().int().min(1).max(99).optional().describe('몇 번에 한 번 (기본값 1. 2주마다면 weekly에 2)'),
+  days: z.array(z.enum(WEEKDAYS)).max(7).optional().describe('매주 반복할 요일. 시작 날짜의 요일이 들어 있어야 해요 (비우면 시작 날짜의 요일)'),
+  until: z.string().optional().describe('반복이 끝나는 날 YYYY-MM-DD (그날 포함)'),
+  count: z.number().int().min(2).max(999).optional().describe('모두 몇 번 (until과 함께 쓰지 않아요)'),
+}).describe('반복. until과 count를 모두 비우면 끝나는 날 없이 반복해요');
 
 export class CalendarService {
   dav: NaverCalDAV;
@@ -78,6 +89,20 @@ export class CalendarService {
     const cal = await this.calendarByKey(calKey);
     const res = await this.dav.getResource(this.dav.resourceUrl(cal, file), cal);
     return { cal, res };
+  }
+
+  // 저장된 일정을 다시 읽어, 보낸 반복과 알림이 그대로 남았는지 본다
+  async verify(eventId: string, sent: string) {
+    try {
+      const { res } = await this.get(eventId);
+      const d = storedDiffers(sent, res.ics);
+      const lost = [d.repeat ? '반복' : '', d.reminders ? '알림' : ''].filter(Boolean);
+      return lost.length
+        ? { verified: false, warning: `네이버가 저장하면서 ${lost.join('과 ')} 설정이 달라졌어요. 네이버 캘린더에서 확인해 주세요.` }
+        : { verified: true };
+    } catch {
+      return { verified: false, warning: '저장한 뒤 다시 읽지 못했어요. 반복과 알림이 맞는지 네이버 캘린더에서 확인해 주세요.' };
+    }
   }
 
   // 이 일정의 인스턴스 하나 (반복이면 date 날의 것, 없으면 지금 이후 첫 번째)
@@ -150,6 +175,7 @@ export function registerCalendarTools(server: McpServer, svc: CalendarService, t
       etag: res.etag,
       recurring: all.recurring,
       rule: ruleText(all.master),
+      reminders: remindersOf(all.master ?? firstInst?.data ?? null),
       exceptions: Math.max(0, (res.ics.match(/^RECURRENCE-ID/gim) || []).length),
       first: base ? strip(base) : null,
       upcoming: upcoming.map(strip),
@@ -158,7 +184,7 @@ export function registerCalendarTools(server: McpServer, svc: CalendarService, t
 
   server.registerTool('calendar_create_event', {
     title: '일정 만들기',
-    description: `네이버 캘린더에 일정을 만들어요. 시각은 YYYY-MM-DDTHH:mm(${tz} 기준)으로 써요. 종일 일정은 allDay=true에 YYYY-MM-DD로 쓰고, end는 마지막 날(그날 포함)이에요. end를 비우면 1시간(종일 일정은 하루)으로 만들어요.`,
+    description: `네이버 캘린더에 일정을 만들어요. 시각은 YYYY-MM-DDTHH:mm(${tz} 기준)으로 써요. 종일 일정은 allDay=true에 YYYY-MM-DD로 쓰고, end는 마지막 날(그날 포함)이에요. end를 비우면 1시간(종일 일정은 하루)으로 만들어요. 반복과 알림도 넣을 수 있어요.`,
     inputSchema: {
       calendar: z.string().describe('캘린더 이름이나 key'),
       title: z.string().min(1),
@@ -167,22 +193,33 @@ export function registerCalendarTools(server: McpServer, svc: CalendarService, t
       allDay: z.boolean().optional(),
       location: z.string().optional(),
       description: z.string().optional(),
+      repeat: repeatSchema.optional(),
+      reminders: remindersSchema.optional(),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   }, async (a) => run(async () => {
     const cal = await svc.dav.findCalendar(a.calendar);
     if (cal.writable === false) throw new ToolError('READ_ONLY', '읽기 전용 캘린더라 일정을 만들 수 없어요');
     if (cal.components.length && !cal.components.includes('VEVENT')) throw new ToolError('UNSUPPORTED', '이 캘린더에는 일정을 만들 수 없어요');
-    const { uid, ics } = buildNewIcs({ title: a.title, start: a.start, end: a.end, allDay: a.allDay, location: a.location, description: a.description }, tz);
+    const { uid, ics } = buildNewIcs({ title: a.title, start: a.start, end: a.end, allDay: a.allDay, location: a.location, description: a.description, repeat: a.repeat, reminders: a.reminders }, tz);
     // 네이버는 PUT한 주소가 아니라 「UID.ics」 자리에 일정을 둔다(2026-12-18 실측) → 처음부터 그 이름으로 만든다
     const file = `${uid}.ics`;
     const r = await svc.dav.create(svc.dav.resourceUrl(cal, file), ics);
-    return ok({ created: true, eventId: `${cal.key}/${file}`, calendar: cal.name, etag: r.etag });
+    const eventId = `${cal.key}/${file}`;
+    const checked = a.repeat || a.reminders?.length ? await svc.verify(eventId, ics) : {};
+    const endless = a.repeat && !a.repeat.until && !a.repeat.count;
+    const day = Number(a.start.slice(8, 10));
+    const note = [
+      endless ? '끝나는 날 없이 반복하는 일정이에요.' : '',
+      a.repeat?.freq === 'monthly' && day > 28 ? `${day}일이 없는 달에는 일정이 생기지 않아요.` : '',
+      a.repeat?.freq === 'yearly' && a.start.slice(5, 10) === '02-29' ? '2월 29일이 없는 해에는 일정이 생기지 않아요.' : '',
+    ].filter(Boolean).join(' ');
+    return ok({ created: true, eventId, calendar: cal.name, etag: r.etag, ...checked, ...(note ? { note } : {}) });
   }));
 
   server.registerTool('calendar_update_event', {
     title: '일정 수정하기',
-    description: '일정의 제목, 시각, 장소, 메모를 수정해요. 넣은 항목만 바뀌고, 빈 문자열을 넣으면 그 항목을 비워요. etag를 넣으면 그 뒤로 바뀐 일정은 수정하지 않아요. 반복 일정은 날짜와 시각을 바꾸지 않아요.',
+    description: '일정의 제목, 시각, 장소, 메모, 알림을 수정해요. 넣은 항목만 바뀌고, 빈 문자열을 넣으면 그 항목을 비워요. etag를 넣으면 그 뒤로 바뀐 일정은 수정하지 않아요. 알림은 넣은 목록으로 모두 바뀌고, 빈 목록을 넣으면 없어져요. 반복 일정은 날짜와 시각, 반복 규칙을 바꾸지 않아요.',
     inputSchema: {
       eventId: z.string(),
       etag: z.string().optional().describe('calendar_get_event가 돌려준 etag'),
@@ -192,6 +229,7 @@ export function registerCalendarTools(server: McpServer, svc: CalendarService, t
       allDay: z.boolean().optional(),
       location: z.string().optional(),
       description: z.string().optional(),
+      reminders: remindersSchema.optional(),
     },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, async (a) => run(async () => {
@@ -199,9 +237,10 @@ export function registerCalendarTools(server: McpServer, svc: CalendarService, t
     if (cal.writable === false) throw new ToolError('READ_ONLY', '읽기 전용 캘린더라 수정할 수 없어요');
     if (!res.etag) throw new ToolError('NO_ETAG', '서버가 etag를 주지 않아 안전하게 수정할 수 없어요');
     if (a.etag && a.etag !== res.etag) throw new ToolError('CONFLICT', '그사이 일정이 바뀌었어요. calendar_get_event로 다시 읽은 뒤 수정해 주세요.');
-    const next = applyUpdate(res.ics, { title: a.title, start: a.start, end: a.end, allDay: a.allDay, location: a.location, description: a.description }, tz);
+    const next = applyUpdate(res.ics, { title: a.title, start: a.start, end: a.end, allDay: a.allDay, location: a.location, description: a.description, reminders: a.reminders }, tz);
     const r = await svc.dav.update(res.url, next, res.etag);
-    return ok({ updated: true, eventId: a.eventId, etag: r.etag });
+    const checked = a.reminders ? await svc.verify(a.eventId, next) : {};
+    return ok({ updated: true, eventId: a.eventId, etag: r.etag, ...checked });
   }));
 
   if (svc.allowDelete) {

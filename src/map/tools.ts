@@ -5,7 +5,7 @@ import { routeLinks } from './links.js';
 import { ok, run, ToolError } from '../util.js';
 
 export const pointSchema = z.union([
-  z.string().describe('주소나 "위도,경도". 가게나 건물 이름만으로는 찾지 못해요'),
+  z.string().describe('주소나 "위도,경도", 자주 가는 곳으로 등록한 이름. 가게나 건물 이름만으로는 찾지 못해요'),
   z.object({ lat: z.number(), lng: z.number(), name: z.string().optional() }),
 ]);
 

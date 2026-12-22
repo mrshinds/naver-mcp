@@ -61,6 +61,19 @@ test('보내기 · 지우기는 켜야만 나옴', async () => {
   assert.ok(!t2.includes('mail_send'), '알 수 없는 값은 꺼짐');
 });
 
+test('메일 정리는 켜야만 나옴 · 옮기기는 확인이 필요한 도구로 표시', async () => {
+  const off = await toolsWith(NAVER);
+  assert.ok(!off.includes('mail_move') && !off.includes('mail_mark'));
+  const s = await connect({ ...NAVER, NAVER_MCP_ALLOW_ORGANIZE: 'true' });
+  try {
+    const list = (await s.client.listTools()).tools;
+    assert.equal(list.find((t) => t.name === 'mail_move').annotations.destructiveHint, true);
+    assert.equal(list.find((t) => t.name === 'mail_mark').annotations.readOnlyHint, false);
+  } finally { await s.close(); }
+  const s2 = await connect(NAVER);
+  try { assert.equal((await s2.call('mail_move', { uids: [1], to: 'x' })).isError, true); } finally { await s2.close(); }
+});
+
 test('읽기 도구는 readOnlyHint, 쓰기 도구는 아님', async () => {
   const s = await connect({ ...NAVER, ...MAPS, ...HUB });
   try {

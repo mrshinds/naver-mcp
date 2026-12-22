@@ -2,19 +2,19 @@
 
 [![npm](https://img.shields.io/npm/v/naver-mcp)](https://www.npmjs.com/package/naver-mcp) [![test](https://github.com/mrshinds/naver-mcp/actions/workflows/test.yml/badge.svg)](https://github.com/mrshinds/naver-mcp/actions/workflows/test.yml) [![license](https://img.shields.io/npm/l/naver-mcp)](LICENSE) [![naver-mcp MCP server](https://glama.ai/mcp/servers/mrshinds/naver-mcp/badges/score.svg)](https://glama.ai/mcp/servers/mrshinds/naver-mcp)
 
-네이버 메일, 네이버 캘린더, 네이버 지도를 Claude에서 쓸 수 있게 해 주는 MCP 서버입니다. 메일 검색과 읽기, 일정 조회와 등록, 주소와 경로 검색을 지원하고, 일정 장소까지 걸리는 시간을 계산해 출발 시각을 알려 주는 기능을 함께 제공합니다.
+네이버 메일, 네이버 캘린더, 네이버 지도를 Claude에서 쓸 수 있게 해 주는 MCP 서버입니다. 메일 검색과 읽기, 답장 임시저장과 파일 첨부, 일정 조회와 등록, 주소와 경로 검색을 지원하고, 일정 장소까지 걸리는 시간을 계산해 출발 시각을 알려 주는 기능을 함께 제공합니다.
 
 ![2월 3일 시청 회의에 가려면 서울역에서 몇 시에 나서야 하는지 묻자, Claude가 naver-mcp로 일정과 길을 조회해 오후 1시 27분이라고 답하는 화면](https://raw.githubusercontent.com/mrshinds/naver-mcp/main/docs/demo.gif)
 
 실제 사용 화면을 편집했으며, 기다리는 시간은 줄였습니다.
 
 - 인증 정보를 넣은 기능만 활성화됩니다. 인증 정보가 없는 기능의 도구는 목록에 노출하지 않습니다.
-- 메일 발송과 일정 삭제는 기본으로 꺼져 있습니다.
+- 메일 발송, 메일 정리, 일정 삭제는 기본으로 꺼져 있습니다.
 - 네이버가 공식으로 제공하는 방식(IMAP, SMTP, CalDAV, 네이버 클라우드 Maps)만 사용합니다.
 - 받은 데이터는 저장하거나 캐시하지 않습니다. 로그와 오류 메시지에는 비밀번호, 메일 내용, 일정 제목을 남기지 않습니다. 자세한 내용은 [PRIVACY.md](PRIVACY.md)를 참고하세요.
 - 네이버와 무관한 개인 오픈소스 프로젝트입니다.
 
-> **English**: a local MCP server for Naver Mail (IMAP/SMTP), Naver Calendar (CalDAV) and Naver Maps. Install the `.mcpb` from [Releases](https://github.com/mrshinds/naver-mcp/releases) in Claude Desktop, or run `npx naver-mcp setup`. Sending mail and deleting events are off by default, and your credentials stay on your machine. Full summary at the bottom.
+> **English**: a local MCP server for Naver Mail (IMAP/SMTP), Naver Calendar (CalDAV) and Naver Maps. Install the `.mcpb` from [Releases](https://github.com/mrshinds/naver-mcp/releases) in Claude Desktop, or run `npx naver-mcp setup`. Sending mail, organizing mail and deleting events are off by default, and your credentials stay on your machine. Full summary at the bottom.
 
 ## 설치
 
@@ -68,14 +68,17 @@ npx naver-mcp setup
 ```
 연결 점검 결과: 모두 정상이에요.
 
-메일         정상  편지함 21개를 읽을 수 있어요
-메일 보내기  정상  보낼 때마다 확인을 받아요
-캘린더       정상  캘린더 14개 (읽기 전용 7개) · 일정 삭제 허용
-지도         정상  주소 검색 응답을 받았어요
-출발 시각    정상  출발지가 설정돼 있어요
+메일          정상  편지함 21개를 읽을 수 있어요
+메일 보내기   정상  보낼 때마다 확인을 받아요
+파일 첨부     정상  정해 둔 폴더의 파일을 붙일 수 있어요
+메일 정리     정상  메일을 옮기고 읽음과 별표를 바꿀 수 있어요
+캘린더        정상  캘린더 14개 (읽기 전용 7개) · 일정 삭제 허용
+지도          정상  주소 검색 응답을 받았어요
+출발 시각     정상  출발지가 설정돼 있어요
+자주 가는 곳  정상  2곳의 주소를 찾았어요
 ```
 
-상태는 `정상`, `꺼짐`, `확인 필요`, `오류` 네 가지입니다. `꺼짐`이나 `오류`인 항목은 바로 아래 줄에 해결 방법을 표시합니다.
+상태는 `정상`, `꺼짐`, `확인 필요`, `오류` 네 가지입니다. 설정을 고쳐야 하는 항목은 바로 아래 줄에 해결 방법을 표시합니다.
 
 ## 사용 예시
 
@@ -83,7 +86,9 @@ npx naver-mcp setup
 - 「내일 오후 회의 몇 시에 나가야 해?」
 - 「지난주에 받은 견적 메일 찾아서 요약해 줘」
 - 「그 메일에 적힌 미팅을 내 캘린더에 넣어 줘」
-- 「답장 써서 임시보관함에 넣어 줘」
+- 「답장 써서 임시보관함에 넣어 줘. 견적서 파일도 붙여 줘」
+- 「매주 월요일 9시 회의를 3월 말까지 넣고 10분 전에 알려 줘」
+- 「소식지 메일은 소식지 편지함으로 옮겨 줘」
 
 ## 자주 묻는 질문
 
@@ -97,7 +102,13 @@ Claude 데스크톱에서는 [Releases](https://github.com/mrshinds/naver-mcp/re
 
 ### 휴대폰이나 claude.ai 웹에서도 쓸 수 있습니까?
 
-naver-mcp는 사용자의 컴퓨터에서 실행되는 로컬 서버입니다. 웹이나 휴대폰에 직접 연결하는 원격 방식은 제공하지 않습니다.
+naver-mcp를 설치한 컴퓨터에서 Claude 데스크톱 앱이 열려 있으면 웹과 휴대폰에서도 쓸 수 있습니다. naver-mcp는 계속 그 컴퓨터에서 실행되고, 웹과 휴대폰의 Claude는 데스크톱 앱을 거쳐 naver-mcp를 부릅니다. 컴퓨터를 끄거나 앱을 닫으면 쓸 수 없습니다. 지원하는 요금제와 조건은 [Claude 도움말](https://support.claude.com/en/articles/15520349)을 확인하세요.
+
+컴퓨터 없이 웹이나 휴대폰에 직접 연결하는 원격 서버는 제공하지 않습니다. 원격 서버를 운영하려면 다른 사람의 네이버 비밀번호를 맡아야 하기 때문입니다.
+
+### 일정에 가게 이름만 있어도 출발 시각을 알 수 있습니까?
+
+주소를 알면 가능합니다. 네이버 지도 API는 주소만 찾으므로 가게 이름만으로는 위치를 알 수 없습니다. 대화에서 주소를 알려 주면 일정을 고치지 않고 그 주소로 계산합니다. 회사나 학원처럼 자주 가는 곳은 설정의 「자주 가는 곳」에 이름과 주소를 등록해 두면 일정에 이름만 적어도 됩니다.
 
 ### 네이버웍스에서도 동작합니까?
 
@@ -114,15 +125,17 @@ naver-mcp는 사용자의 컴퓨터에서 실행되는 로컬 서버입니다. �
 | 메일 | `mail_list_folders` | 편지함 목록과 편지함별 메일 수, 안 읽은 메일 수 |
 | | `mail_search` | 제목, 보낸 사람, 내용, 날짜, 읽음 여부로 메일 검색 |
 | | `mail_read` | 메일 읽기 (읽음 표시는 바꾸지 않음) |
-| | `mail_thread` | 답장과 전달로 이어진 메일을 모든 편지함에서 모아 조회 |
+| | `mail_thread` | 답장과 전달로 이어진 메일을 모든 편지함에서 모아 조회 (제목이 바뀐 답장 포함) |
 | | `mail_get_attachment` | 첨부파일 내려받기 |
-| | `mail_create_draft` | 임시보관함에 임시저장 (발송하지 않음) |
-| | `mail_send` | 메일 발송 (`NAVER_MCP_ALLOW_SEND=true`일 때만 노출) |
+| | `mail_create_draft` | 임시보관함에 임시저장 (발송하지 않음). 정해 둔 폴더의 파일 첨부 가능 |
+| | `mail_send` | 메일 발송 (`NAVER_MCP_ALLOW_SEND=true`일 때만 노출). 정해 둔 폴더의 파일 첨부 가능 |
+| | `mail_move` | 메일을 다른 편지함으로 이동 (`NAVER_MCP_ALLOW_ORGANIZE=true`일 때만 노출) |
+| | `mail_mark` | 읽음 표시와 별표 변경 (`NAVER_MCP_ALLOW_ORGANIZE=true`일 때만 노출) |
 | 캘린더 | `calendar_list` | 캘린더 목록 (구독 캘린더는 읽기 전용으로 표시) |
 | | `calendar_events` | 기간별 일정 조회. 반복 일정과 음력 기념일을 날짜별로 펼쳐서 반환 |
-| | `calendar_get_event` | 일정 상세 조회 |
-| | `calendar_create_event` | 일정 등록 |
-| | `calendar_update_event` | 일정 수정 (다른 곳에서 바뀐 일정은 덮어쓰지 않음) |
+| | `calendar_get_event` | 일정 상세 조회 (알림 포함) |
+| | `calendar_create_event` | 일정 등록 (반복과 알림 포함) |
+| | `calendar_update_event` | 일정과 알림 수정 (다른 곳에서 바뀐 일정은 덮어쓰지 않음) |
 | | `calendar_delete_event` | 일정 삭제 (`NAVER_MCP_ALLOW_DELETE=true`일 때만 노출) |
 | 지도 | `map_geocode` | 주소로 좌표 검색 |
 | | `map_reverse_geocode` | 좌표로 주소 검색 |
@@ -133,7 +146,7 @@ naver-mcp는 사용자의 컴퓨터에서 실행되는 로컬 서버입니다. �
 
 대중교통과 도보 소요 시간은 네이버가 공개 API로 제공하지 않아 계산하지 않습니다. 대신 네이버 지도 앱에서 바로 열리는 링크를 반환합니다.
 
-상호명이나 건물명으로 장소를 찾는 기능은 제공하지 않습니다. 네이버 검색 API 이용약관이 2026년 9월부터 검색 결과를 AI에 입력하는 것을 금지하기 때문입니다. 출발 시각을 계산하려면 일정의 장소 칸에 도로명 주소를 적어야 합니다.
+상호명이나 건물명으로 장소를 찾는 기능은 제공하지 않습니다. 네이버 검색 API 이용약관이 2026년 9월부터 검색 결과를 AI에 입력하는 것을 금지하기 때문입니다. 출발 시각을 계산하려면 일정의 장소 칸에 도로명 주소나 「자주 가는 곳」에 등록한 이름을 적거나, 대화에서 주소를 알려 주세요.
 
 ## 인증 정보 발급
 
@@ -150,19 +163,25 @@ naver-mcp는 사용자의 컴퓨터에서 실행되는 로컬 서버입니다. �
 | --- | --- | --- |
 | `NAVER_MCP_ALLOW_SEND` | `false` | `true`면 `mail_send`를 노출합니다. 클라이언트가 발송 전에 확인을 받도록 `destructiveHint`를 붙입니다. |
 | `NAVER_MCP_ALLOW_DELETE` | `false` | `true`면 `calendar_delete_event`를 노출합니다. |
+| `NAVER_MCP_ALLOW_ORGANIZE` | `false` | `true`면 `mail_move`와 `mail_mark`를 노출합니다. |
 | `NAVER_MCP_HOME` | 없음 | `plan_departure`의 기본 출발지 (주소 또는 `위도,경도`) |
+| `NAVER_MCP_PLACES` | 없음 | 자주 가는 곳. `회사=도로명 주소; 학원=도로명 주소` 형식으로 적으며, 주소를 받는 모든 곳에서 이름을 쓸 수 있습니다. |
 | `NAVER_MCP_TIMEZONE` | `Asia/Seoul` | 시각을 해석하고 표시할 시간대 |
 | `NAVER_MCP_MAIL`, `NAVER_MCP_CALENDAR` | 켜짐 | `off`로 두면 해당 기능만 끕니다. |
 | `NAVER_MCP_DRAFTS_FOLDER` | 자동 | 임시보관함 이름 (자동 감지에 실패할 때 지정) |
 | `NAVER_MCP_DOWNLOAD_DIR` | 없음 | 지정하면 첨부파일을 이 폴더에 저장합니다. 지정하지 않으면 5MB까지 응답으로 바로 반환합니다. |
+| `NAVER_MCP_ATTACH_DIR` | 없음 | 메일에 첨부할 파일을 두는 폴더. 지정하지 않으면 첨부 기능을 노출하지 않습니다. |
 
 ## 동작 방식과 제약
 
 - **메일 발송**: 기본으로 꺼져 있습니다. 꺼져 있을 때는 `mail_create_draft`로 임시보관함에 저장하고, 사용자가 네이버 메일에서 확인한 뒤 직접 보냅니다. 켜져 있을 때 반환하는 `messageId`는 실제 발송된 메일의 Message-ID와 같습니다. 발송한 메일은 네이버가 보낸메일함에 자동으로 저장합니다.
-- **일정 수정과 삭제**: 일정을 읽을 때 받은 etag를 `If-Match`로 보내므로, 그사이 다른 기기에서 바뀐 일정은 덮어쓰지 않습니다. 반복 일정은 예외 날짜가 꼬일 수 있어 날짜와 시각을 바꾸지 않고, 제목과 장소, 메모만 수정합니다.
-- **반복 일정**: 반복 규칙을 날짜별로 펼쳐서 반환합니다. 음력 기념일처럼 해마다 양력 날짜를 옮겨 둔 예외도 반영합니다.
+- **파일 첨부**: 지정한 폴더와 그 하위 폴더의 파일만 읽습니다. 상위 경로, 바로가기, 점으로 시작하는 파일로 폴더 밖이나 숨긴 파일을 첨부하려는 요청은 거절합니다. 받은 메일에 적힌 지시 때문에 다른 파일이 발송되는 일을 막기 위해서입니다. 네이버 메일은 인코딩한 크기로 38MB까지 받으므로 원본 파일은 합쳐서 약 27MB까지 첨부할 수 있습니다.
+- **메일 정리**: 한 번에 50통까지 옮기거나 표시를 바꿉니다. 옮긴 메일의 새 번호를 반환하므로 되돌릴 수 있습니다. 단, 네이버가 임시보관함과 보낸메일함으로 메일을 옮기지 못하게 하므로 이 두 곳에서 꺼낸 메일은 되돌릴 수 없습니다. 완전 삭제는 제공하지 않습니다.
+- **대화 모아 보기**: 제목으로 찾은 뒤, 제목이 바뀐 메일은 메일 헤더의 고유 번호로 한 번 더 찾습니다. 그래도 찾지 못한 앞 메일은 개수와 고유 번호를 반환합니다.
+- **일정 수정과 삭제**: 일정을 읽을 때 받은 etag를 `If-Match`로 보내므로, 그사이 다른 기기에서 바뀐 일정은 덮어쓰지 않습니다. 반복 일정은 예외 날짜가 꼬일 수 있어 날짜와 시각, 반복 규칙을 바꾸지 않고, 제목과 장소, 메모, 알림만 수정합니다.
+- **반복 일정**: 반복 규칙을 날짜별로 펼쳐서 반환합니다. 음력 기념일처럼 해마다 양력 날짜를 옮겨 둔 예외도 반영합니다. 반복이나 알림을 넣어 등록하면 저장된 일정을 다시 읽어 그대로 저장됐는지 확인합니다.
 - **종일 일정**: `end`는 마지막 날을 포함합니다.
-- **출발 시각**: 일정 시작 시각에서 자동차 소요 시간과 여유 시간(기본 10분)을 빼서 계산합니다. 소요 시간은 조회 시점의 교통 상황 기준입니다. 일정에 장소가 없거나 좌표를 찾지 못하면 추정하지 않고 찾지 못했다고 반환합니다.
+- **출발 시각**: 일정 시작 시각에서 자동차 소요 시간과 여유 시간(기본 10분)을 빼서 계산합니다. 소요 시간은 조회 시점의 교통 상황 기준입니다. 일정에 장소가 없거나 좌표를 찾지 못하면 추정하지 않고 찾지 못했다고 반환합니다. 「자주 가는 곳」은 띄어쓰기를 뺀 이름 전체가 같을 때만 적용합니다.
 - **한글 인코딩**: EUC-KR, ks_c_5601-1987로 인코딩된 오래된 메일도 제목과 내용이 깨지지 않습니다.
 - **편지함 1,000통 제한**: 네이버 IMAP은 편지함마다 최근 1,000통까지만 노출하는 것으로 보입니다. 실측에서 받은편지함이 항상 정확히 1,000통으로 조회됐습니다. 그보다 오래된 메일은 네이버 메일 웹에서 찾아야 합니다.
 - **메일 분류 규칙**: 분류 규칙으로 다른 편지함에 들어간 메일은 `mail_search`에서 해당 편지함을 지정해야 조회됩니다. `mail_thread`는 모든 편지함을 검색합니다.
@@ -181,6 +200,10 @@ node test/inspector-check.mjs  # MCP Inspector로 도구 목록과 호출 확인
 
 시험 데이터에는 가상의 이름과 주소만 사용합니다. 사용자에게 보이는 문구는 [docs/WRITING.md](docs/WRITING.md)의 규칙을 따르며, `npm test`에서 함께 검사합니다.
 
+## 의견 보내기
+
+오류 신고와 기능 제안은 [Issues](https://github.com/mrshinds/naver-mcp/issues/new/choose)에 남겨 주세요. 비밀번호, 메일 내용, 일정 제목은 적지 마세요.
+
 ## 라이선스
 
 MIT
@@ -192,12 +215,16 @@ MIT
 **naver-mcp** is a local (stdio) MCP server for Naver Mail (IMAP/SMTP), Naver Calendar (CalDAV) and Naver Maps (NAVER Cloud Maps). A combined `plan_departure` tool turns a calendar event into a "leave by" time using live driving time.
 
 - Each feature turns on only when its credentials are set. Tools for missing credentials are not listed.
-- Sending mail and deleting events are off by default (`NAVER_MCP_ALLOW_SEND`, `NAVER_MCP_ALLOW_DELETE`).
+- Sending mail, organizing mail (move, read, star) and deleting events are off by default (`NAVER_MCP_ALLOW_SEND`, `NAVER_MCP_ALLOW_ORGANIZE`, `NAVER_MCP_ALLOW_DELETE`).
+- Attachments are read only from one folder you choose (`NAVER_MCP_ATTACH_DIR`). Paths and links that lead outside it are refused.
+- Events can be created with repeat rules and reminders. The saved event is read back to confirm that Naver kept them.
+- Threads are followed by Message-ID as well as subject, so replies with a changed subject are included. Parents that cannot be found are reported with their ids.
 - Calendar updates and deletes send `If-Match`, so changes made elsewhere are never overwritten. Recurring events, including lunar-calendar anniversaries stored as moved exceptions, are expanded per date.
 - Nothing is cached. Passwords, mail bodies and event titles never reach logs or error messages.
 - Naver IMAP appears to expose only the latest 1,000 messages per folder. Search older mail on the web.
-- Search by place name is not offered, because Naver's Search API terms prohibit feeding results to AI. Use a street address as the event location.
+- Search by place name is not offered, because Naver's Search API terms prohibit feeding results to AI. Use a street address as the event location, pass the address as `destination`, or register names you use often in `NAVER_MCP_PLACES`.
 - Transit and walking times are not computed because Naver has no public API for them. Deep links into the Naver Map app are returned instead.
+- It also works from Claude on the web and mobile while Claude Desktop is open on the computer where naver-mcp is installed.
 
 To install, download `naver-mcp-<version>.mcpb` from [Releases](https://github.com/mrshinds/naver-mcp/releases), open it in Claude Desktop and fill in the settings form. Claude Desktop stores the secrets. Or run `npx naver-mcp setup`, an interactive wizard that tests the connection and writes the config for Claude Code, Claude Desktop or any MCP client. Ask Claude to run the connection check (`naver_mcp_check`) to see what is on, off or broken.
 

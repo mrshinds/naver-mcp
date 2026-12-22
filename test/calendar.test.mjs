@@ -165,3 +165,75 @@ test('로그인 실패 — 비밀번호가 오류문 · 로그에 없음', async
     assert.ok(!s.stderr().includes('wrong-secret-value'));
   } finally { await s.close(); }
 });
+
+const make = async (s, args) => s.call('calendar_create_event', { calendar: '개인', title: '반복 시험', ...args });
+const starts = async (s, start, end) => (await s.call('calendar_events', { start, end, calendar: '개인' })).data.events.filter((e) => e.title === '반복 시험').map((e) => e.start.slice(0, 16));
+
+test('반복 일정 — 매일 · 매주 · 매월 · 매년과 끝 조건', async () => {
+  const s = await connect(env());
+  try {
+    const cases = [
+      [{ start: '2028-03-01T09:00', repeat: { freq: 'daily', interval: 2, count: 3 } }, ['2028-03-01', '2028-04-30'], ['2028-03-01T09:00', '2028-03-03T09:00', '2028-03-05T09:00']],
+      // 아침 8시는 UTC로 전날이라 요일이 밀리기 쉬운 시각
+      [{ start: '2028-05-01T08:00', repeat: { freq: 'weekly', days: ['MO', 'WE'], until: '2028-05-10' } }, ['2028-05-01', '2028-06-30'], ['2028-05-01T08:00', '2028-05-03T08:00', '2028-05-08T08:00', '2028-05-10T08:00']],
+      [{ start: '2028-07-03T08:00:00+09:00', repeat: { freq: 'weekly', days: ['MO'], count: 2 } }, ['2028-07-01', '2028-08-31'], ['2028-07-03T08:00', '2028-07-10T08:00']],
+      [{ start: '2028-09-30T10:00', repeat: { freq: 'monthly', until: '2028-11-30' } }, ['2028-09-01', '2028-12-31'], ['2028-09-30T10:00', '2028-10-30T10:00', '2028-11-30T10:00']],
+      [{ start: '2029-02-10', allDay: true, repeat: { freq: 'yearly', until: '2030-02-10' } }, ['2029-02-01', '2030-02-28'], ['2029-02-10', '2030-02-10']],
+    ];
+    for (const [args, range, want] of cases) {
+      const r = await make(s, args);
+      assert.equal(r.isError, false, r.text);
+      assert.equal(r.data.verified, true, r.text);
+      assert.deepEqual(await starts(s, ...range), want, JSON.stringify(args.repeat));
+    }
+  } finally { await s.close(); }
+});
+
+test('반복 일정 — 끝이 없으면 밝히고, 맞지 않는 조건은 거절', async () => {
+  const s = await connect(env());
+  try {
+    const r = await make(s, { start: '2028-01-31T10:00', repeat: { freq: 'monthly' } });
+    assert.match(r.data.note, /끝나는 날 없이 반복하는 일정이에요\. 31일이 없는 달/);
+    const bad = [
+      [{ freq: 'weekly', days: ['TU'] }, /시작 날짜의 요일/],
+      [{ freq: 'daily', days: ['MO'] }, /매주 반복에만/],
+      [{ freq: 'daily', until: '2028-02-01', count: 3 }, /하나만/],
+      [{ freq: 'daily', until: '2027-12-31' }, /시작 날짜보다 빨라요/],
+      [{ freq: 'daily', until: '2028-02-01T10:00' }, /YYYY-MM-DD/],
+    ];
+    const n = personal().items.size;
+    for (const [repeat, msg] of bad) assert.match((await make(s, { start: '2028-01-31T10:00', repeat })).text, msg);
+    assert.equal(personal().items.size, n, '거절한 일정은 만들지 않음');
+  } finally { await s.close(); }
+});
+
+test('알림 — 넣고 읽고 바꾸고 없애기', async () => {
+  const s = await connect(env());
+  try {
+    const r = await make(s, { start: '2028-02-01T10:00', reminders: [60, 10, 10] });
+    assert.equal(r.isError, false, r.text);
+    assert.equal(r.data.verified, true);
+    const get = async () => (await s.call('calendar_get_event', { eventId: r.data.eventId })).data.reminders;
+    assert.deepEqual(await get(), [10, 60]);
+    const kept = await s.call('calendar_update_event', { eventId: r.data.eventId, location: '가상시 테스트로 1' });
+    assert.equal(kept.isError, false, kept.text);
+    assert.deepEqual(await get(), [10, 60], '안 넣으면 그대로');
+    await s.call('calendar_update_event', { eventId: r.data.eventId, reminders: [1440] });
+    assert.deepEqual(await get(), [1440]);
+    await s.call('calendar_update_event', { eventId: r.data.eventId, reminders: [] });
+    assert.deepEqual(await get(), []);
+    assert.match((await make(s, { start: '2028-02-02T10:00', reminders: [-10] })).text, /종일 일정에만/);
+    const day = await make(s, { start: '2028-02-03', allDay: true, reminders: [360, -540] });
+    assert.deepEqual((await s.call('calendar_get_event', { eventId: day.data.eventId })).data.reminders, [-540, 360]);
+  } finally { await s.close(); }
+});
+
+test('저장한 뒤 달라진 반복과 알림을 알려 줌', async () => {
+  dav.state.onPut = (ics) => ics.replace(/^RRULE:.*\r\n/m, '').replace(/BEGIN:VALARM[\s\S]*?END:VALARM\r\n/g, '');
+  const s = await connect(env());
+  try {
+    const r = await make(s, { start: '2028-02-01T10:00', repeat: { freq: 'daily', count: 3 }, reminders: [10] });
+    assert.equal(r.data.verified, false);
+    assert.match(r.data.warning, /반복과 알림 설정이 달라졌어요/);
+  } finally { await s.close(); }
+});

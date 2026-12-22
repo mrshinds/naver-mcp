@@ -89,6 +89,7 @@ test('주소가 아닌 장소 이름은 못 찾음 · 예전 장소 검색 열�
     const cafe = await s.call('plan_departure', { eventId: 'cal-personal/cafe.ics', date: '2026-12-23' });
     assert.equal(cafe.data.status, 'PLACE_NOT_FOUND');
     assert.match(cafe.data.message, /도로명 주소/);
+    assert.match(cafe.data.next, /destination/);
     assert.ok(!maps.state.log.some((l) => l.path.startsWith('/search/')), '검색 API 호출 없음');
   } finally { await s.close(); }
 });
@@ -100,4 +101,56 @@ test('출발지가 없으면 알려 줌', async () => {
     assert.equal(r.isError, true);
     assert.match(r.text, /출발지가 없어요/);
   } finally { await s.close(); }
+});
+
+test('도착지를 따로 주면 일정의 장소 대신 씀 · 일정은 그대로', async () => {
+  const s = await connect(env());
+  try {
+    const r = await s.call('plan_departure', { eventId: 'cal-personal/cafe.ics', date: '2026-12-23', destination: '가상시 테스트로 1' });
+    assert.equal(r.isError, false, r.text);
+    // 19:00 - 25분 - 10분
+    assert.equal(r.data.leaveBy, '2026-12-23T18:25:00+09:00');
+    assert.equal(r.data.destination.lat, 37.5);
+    assert.equal(r.data.event.location, '모의 카페 본점');
+    assert.match(r.data.basis, /따로 받은 도착지/);
+    const empty = await s.call('plan_departure', { eventId: 'cal-personal/noloc.ics', date: '2026-12-21', destination: '가상시 테스트로 1' });
+    assert.equal(empty.data.leaveBy, '2026-12-21T13:25:00+09:00');
+    const bad = await s.call('plan_departure', { eventId: 'cal-personal/cafe.ics', date: '2026-12-23', destination: '어디인지 모를 곳' });
+    assert.match(bad.text, /PLACE_NOT_FOUND/);
+    assert.ok(!dav.state.log.some((l) => l.method === 'PUT'), '일정을 고치지 않음');
+  } finally { await s.close(); }
+});
+
+test('자주 가는 곳 — 이름 전체가 같을 때만 그 주소로 계산', async () => {
+  const s = await connect(env({ NAVER_MCP_PLACES: '모의카페 본점 = 가상시 테스트로 1; 모의 = 가상시 예시길 22; 집=37.55,127.05' }));
+  try {
+    const r = await s.call('plan_departure', { eventId: 'cal-personal/cafe.ics', date: '2026-12-23', origin: '집' });
+    assert.equal(r.isError, false, r.text);
+    assert.equal(r.data.destination.lat, 37.5, '띄어쓰기만 다른 이름은 같은 곳');
+    assert.equal(r.data.destination.place, '모의카페 본점');
+    assert.match(r.data.basis, /자주 가는 곳 「모의카페 본점」의 주소로 계산했어요/);
+    assert.equal(r.data.origin.place, '집');
+    const route = await s.call('map_driving_route', { origin: '집', destination: '모의 카페 본점' });
+    assert.equal(route.isError, false, route.text);
+    const links = await s.call('map_route_links', { destination: '모의 카페 본점' });
+    assert.equal(links.isError, false, links.text);
+  } finally { await s.close(); }
+  const partial = await connect(env({ NAVER_MCP_PLACES: '모의 = 가상시 예시길 22; 본점=가상시 예시길 22' }));
+  try {
+    const r = await partial.call('plan_departure', { eventId: 'cal-personal/cafe.ics', date: '2026-12-23' });
+    assert.equal(r.data.status, 'PLACE_NOT_FOUND', '이름 일부만 같으면 쓰지 않음');
+  } finally { await partial.close(); }
+});
+
+test('자주 가는 곳 — 연결 점검은 주소를 보여 주지 않고, 못 찾은 이름과 읽지 못한 항목을 알려 줌', async () => {
+  const check = async (places) => {
+    const s = await connect(env({ NAVER_MCP_PLACES: places }));
+    try { return (await s.call('naver_mcp_check')).text; } finally { await s.close(); }
+  };
+  const good = await check('회사=가상시 테스트로 1');
+  assert.match(good, /^자주 가는 곳\s+정상\s+1곳의 주소를 찾았어요/m);
+  assert.ok(!good.includes('테스트로'));
+  const bad = await check('회사=어디인지 모를 곳; 학원=가상시 테스트로 1; 주소만 적음');
+  assert.match(bad, /^자주 가는 곳\s+확인 필요\s+주소를 찾지 못한 곳: 회사 · 읽지 못한 항목 1개/m);
+  assert.ok(!bad.includes('모를 곳'));
 });

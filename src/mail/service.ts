@@ -8,6 +8,7 @@ import nodemailer from 'nodemailer';
 import { randomUUID } from 'node:crypto';
 import type { Config } from '../config.js';
 import { ToolError, clip } from '../util.js';
+import { loadFiles, tooLarge, MESSAGE_MAX } from './attach.js';
 
 type MailCfg = NonNullable<Config['mail']>;
 
@@ -16,6 +17,10 @@ export interface Folder { path: string; name: string; specialUse: string | null;
 // 대화 묶음에서 기본으로 빼는 편지함 (스팸 · 지운 편지함)
 const SKIP_USES = new Set(['\\Junk', '\\Trash']);
 const SKIP_NAMES = ['junk', 'spam', 'trash', 'deleted messages', 'deleted', '스팸메일함', '휴지통'];
+
+// 네이버는 임시보관함과 보낸메일함으로 메일을 옮기지 못하게 한다 (2026-12-23 실측). 여기서 꺼낸 메일은 되돌릴 수 없다
+const oneWay = (f: ListResponse | undefined) => !!f && (['\\Drafts', '\\Sent'].includes(f.specialUse || '')
+  || [...SPECIAL_NAMES['\\Drafts'], ...SPECIAL_NAMES['\\Sent']].includes(f.name.toLowerCase()));
 
 const SPECIAL_NAMES: Record<string, string[]> = {
   '\\Drafts': ['drafts', '임시보관함'],
@@ -40,13 +45,21 @@ export const baseSubject = (s: string) => {
   return x.trim();
 };
 
-const normId = (s: string) => s.trim().replace(/^<|>$/g, '').toLowerCase();
+// 고유 번호는 대소문자를 그대로 둔다. 네이버 서버의 헤더 검색이 대소문자를 구분한다 (2026-12-23 실측)
+const normId = (s: string) => s.trim().replace(/^<|>$/g, '');
+// 대화 찾기에서 헤더 검색에 쓰는 한도
+const THREAD_BUDGET_MS = 25000;
+const THREAD_IDS_MAX = 20;
+export const ORGANIZE_MAX = 50;
+
 const idsOf = (s: string | string[] | undefined) => (Array.isArray(s) ? s : String(s || '').split(/\s+/)).map((x) => normId(x)).filter(Boolean);
 
 export class MailService {
   constructor(private cfg: MailCfg) {}
 
   get allowSend() { return this.cfg.allowSend; }
+  get allowOrganize() { return this.cfg.allowOrganize; }
+  get canAttach() { return !!this.cfg.attachDir; }
 
   get fromAddress() {
     return this.cfg.user.includes('@') ? this.cfg.user : `${this.cfg.user}@naver.com`;
@@ -224,64 +237,196 @@ export class MailService {
       const folders = [...new Set([folder, ...pickable.filter((f) => !skip(f)).map((f) => f.path)])];
 
       type Node = { folder: string; uid: number; id: string | null; refs: string[]; date: string | null; from: string[]; subject: string };
-      const nodes: Node[] = [];
-      for (const f of folders) {
-        const lock = await c.getMailboxLock(f, { readOnly: true }).catch(() => null);
-        if (!lock) continue;
-        try {
-          const found = subj ? await c.search({ subject: subj }, { uid: true }) : [];
-          const uids = (Array.isArray(found) ? found : []).sort((a, b) => b - a).slice(0, 200);
-          if (!uids.length) continue;
-          for await (const m of c.fetch(uids.join(','), { uid: true, envelope: true, headers: ['references'] }, { uid: true })) {
-            const refsHeader = m.headers ? m.headers.toString('utf8').replace(/^references:\s*/i, '').replace(/\r?\n\s+/g, ' ') : '';
-            nodes.push({
-              folder: f,
-              uid: m.uid,
-              id: m.envelope?.messageId ? normId(m.envelope.messageId) : null,
-              refs: [...idsOf(refsHeader), ...idsOf(m.envelope?.inReplyTo)],
-              date: m.envelope?.date ? new Date(m.envelope.date).toISOString() : null,
-              from: envAddr(m.envelope?.from),
-              subject: m.envelope?.subject || '',
-            });
+      const nodes = new Map<string, Node>();
+      const started = Date.now();
+      const late = () => Date.now() - started > THREAD_BUDGET_MS;
+      let cut = false;
+
+      // 편지함마다 조건들로 찾아 nodes에 더한다
+      const collect = async (queries: SearchObject[], budget: boolean) => {
+        let added = 0;
+        for (const f of folders) {
+          if (budget && late()) { cut = true; break; }
+          const lock = await c.getMailboxLock(f, { readOnly: true }).catch(() => null);
+          if (!lock) continue;
+          try {
+            const uids = new Set<number>();
+            for (const q of queries) {
+              if (budget && late()) { cut = true; break; }
+              const r = await c.search(q, { uid: true });
+              (Array.isArray(r) ? r : []).sort((a, b) => b - a).slice(0, 200).forEach((u) => { if (!nodes.has(`${f}:${u}`)) uids.add(u); });
+            }
+            if (!uids.size) continue;
+            for await (const m of c.fetch([...uids].join(','), { uid: true, envelope: true, headers: ['references'] }, { uid: true })) {
+              const refsHeader = m.headers ? m.headers.toString('utf8').replace(/^references:\s*/i, '').replace(/\r?\n\s+/g, ' ') : '';
+              nodes.set(`${f}:${m.uid}`, {
+                folder: f,
+                uid: m.uid,
+                id: m.envelope?.messageId ? normId(m.envelope.messageId) : null,
+                refs: [...idsOf(refsHeader), ...idsOf(m.envelope?.inReplyTo)],
+                date: m.envelope?.date ? new Date(m.envelope.date).toISOString() : null,
+                from: envAddr(m.envelope?.from),
+                subject: m.envelope?.subject || '',
+              });
+              added++;
+            }
+          } finally {
+            lock.release();
           }
-        } finally {
-          lock.release();
         }
-      }
+        return added;
+      };
+
       // 같은 Message-ID로 이어진 것만 한 대화로 묶는다 (제목만 같은 남의 메일은 빠진다)
-      const seed = new Set<string>([...(p.messageId ? [normId(p.messageId)] : []), ...idsOf(p.references as string[] | string | undefined), ...idsOf(p.inReplyTo)]);
-      let grew = true;
-      const inThread = new Set<Node>();
-      while (grew) {
-        grew = false;
-        for (const n of nodes) {
-          if (inThread.has(n)) continue;
-          if ((n.id && seed.has(n.id)) || n.refs.some((r) => seed.has(r))) {
-            inThread.add(n);
-            if (n.id) seed.add(n.id);
-            n.refs.forEach((r) => seed.add(r));
-            grew = true;
+      const ownId = p.messageId ? normId(p.messageId) : null;
+      const ownRefs = [...idsOf(p.references as string[] | string | undefined), ...idsOf(p.inReplyTo)];
+      const connect = () => {
+        const seed = new Set<string>([...(ownId ? [ownId] : []), ...ownRefs]);
+        const inThread = new Set<Node>();
+        for (let grew = true; grew;) {
+          grew = false;
+          for (const n of nodes.values()) {
+            if (inThread.has(n)) continue;
+            if ((n.id && seed.has(n.id)) || n.refs.some((r) => seed.has(r))) {
+              inThread.add(n);
+              if (n.id) seed.add(n.id);
+              n.refs.forEach((r) => seed.add(r));
+              grew = true;
+            }
           }
         }
+        // 헤더가 가리키는데 찾지 못한 앞 메일. limit으로 잘라 낸 메일은 찾은 것이므로 자르기 전에 센다
+        const have = new Set<string>([...(ownId ? [ownId] : []), ...[...inThread].flatMap((n) => (n.id ? [n.id] : []))]);
+        const pointed = new Set<string>([...ownRefs, ...[...inThread].flatMap((n) => n.refs)]);
+        return { inThread, missing: [...pointed].filter((id) => !have.has(id)) };
+      };
+
+      // 1) 제목으로 찾고, 이 메일이나 대화의 첫 메일을 가리키는 답장은 제목이 달라도 헤더로 찾는다
+      const pointsTo = (id: string): SearchObject[] => [{ header: { references: id } }, { header: { 'in-reply-to': id } }];
+      const root = ownRefs[0] ?? ownId;
+      const asked = new Set<string>([root, ownId].filter((x): x is string => !!x));
+      await collect([...(subj ? [{ subject: subj }] : []), ...[...asked].flatMap(pointsTo)], false);
+      let { inThread, missing } = connect();
+
+      // 2) 그래도 못 찾은 앞 메일은 고유 번호(Message-ID)로 찾는다. 찾은 메일이 더 앞을 가리키면 한 번 더
+      const looked = new Set<string>();
+      for (let round = 0; round < 3; round++) {
+        const ids = missing.filter((id) => !looked.has(id));
+        if (!ids.length) break;
+        if (ids.length > THREAD_IDS_MAX) cut = true;
+        const now = ids.slice(0, THREAD_IDS_MAX);
+        now.forEach((id) => looked.add(id));
+        if (!(await collect(now.map((id) => ({ header: { 'message-id': id } })), true))) break;
+        ({ inThread, missing } = connect());
+        // 새로 찾은 첫 메일에 달린 다른 답장도 잇는다
+        const first = [...inThread].filter((n) => n.id && !n.refs.length && !asked.has(n.id)).map((n) => n.id as string).slice(0, 3);
+        if (first.length) {
+          first.forEach((id) => asked.add(id));
+          await collect(first.flatMap(pointsTo), true);
+          ({ inThread, missing } = connect());
+        }
       }
-      // 헤더가 가리키는데 찾지 못한 앞 메일. limit으로 잘라 낸 메일은 찾은 것이므로 자르기 전에 센다
-      const have = new Set<string>([...(p.messageId ? [normId(p.messageId)] : []), ...[...inThread].flatMap((n) => (n.id ? [n.id] : []))]);
-      const pointed = new Set<string>([...idsOf(p.references as string[] | string | undefined), ...idsOf(p.inReplyTo), ...[...inThread].flatMap((n) => n.refs)]);
-      const missing = [...pointed].filter((id) => !have.has(id)).length;
+
       const seen = new Set<string>();
       const list = [...inThread]
         .filter((n) => { const k = n.id || `${n.folder}:${n.uid}`; if (seen.has(k)) return false; seen.add(k); return true; })
         .sort((a, b) => String(a.date).localeCompare(String(b.date)))
         .slice(-limit)
         .map(({ folder: f, uid: u, date, from, subject }) => ({ folder: f, uid: u, date, from, subject }));
+      const count = missing.length;
+      const notes = [
+        count ? `이 대화의 앞 메일 ${count}통은 찾지 못했어요. 최근 1,000통보다 오래됐거나 삭제됐을 수 있어요.${includeJunk ? '' : ' 스팸메일함과 휴지통은 찾지 않았어요.'}` : '',
+        cut ? '찾는 데 오래 걸려 중간에 멈췄어요. 이 대화의 메일이 더 있을 수 있어요.' : '',
+      ].filter(Boolean);
       return {
         subject: subj,
         count: list.length,
         searchedFolders: folders.length,
         messages: list,
-        missingEarlier: missing,
-        ...(missing ? { note: `이 대화의 앞 메일 ${missing}통은 찾지 못했어요. 최근 1,000통보다 오래됐거나, 삭제됐거나, 제목이 바뀌었을 수 있어요.${includeJunk ? '' : ' 스팸메일함과 휴지통은 찾지 않았어요.'}` } : {}),
+        missingEarlier: count,
+        ...(count ? { missingIds: missing.slice(0, THREAD_IDS_MAX).map((id) => `<${id}>`) } : {}),
+        ...(cut ? { stoppedEarly: true } : {}),
+        ...(notes.length ? { note: notes.join(' ') } : {}),
       };
+    });
+  }
+
+  // ── 메일 정리 (「메일 정리 허용」을 켰을 때만) ──
+
+  private mustOrganize() {
+    if (!this.cfg.allowOrganize) throw new ToolError('DISABLED', '메일 정리가 꺼져 있어요. 설정에서 「메일 정리 허용」을 켜면 쓸 수 있어요.');
+  }
+
+  // 지금 열린 편지함에서 고른 메일의 제목 등을 읽는다
+  private async pick(c: ImapFlow, uids: number[]) {
+    const found = new Map<number, { uid: number; from: string[]; subject: string; unread: boolean; starred: boolean }>();
+    for await (const m of c.fetch(uids.join(','), { uid: true, envelope: true, flags: true }, { uid: true })) {
+      if (!uids.includes(m.uid)) continue;
+      found.set(m.uid, { uid: m.uid, from: envAddr(m.envelope?.from), subject: m.envelope?.subject || '', unread: !m.flags?.has('\\Seen'), starred: !!m.flags?.has('\\Flagged') });
+    }
+    return found;
+  }
+
+  async move(folder: string, uidList: number[], to: string) {
+    this.mustOrganize();
+    const uids = [...new Set(uidList)];
+    return this.withClient(async (c) => {
+      const all = await c.list();
+      const dest = all.find((f) => f.path === to && !f.flags?.has('\\Noselect') && !f.flags?.has('\\NonExistent'));
+      if (!dest) throw new ToolError('NOT_FOUND', '옮길 편지함이 없어요. mail_list_folders로 편지함 이름을 확인해 주세요.');
+      if (folder === to) throw new ToolError('BAD_INPUT', '지금 있는 편지함과 옮길 편지함이 같아요');
+      if (oneWay(dest)) throw new ToolError('UNSUPPORTED', '네이버는 임시보관함과 보낸메일함으로 메일을 옮기지 못하게 해요. 다른 편지함을 골라 주세요.');
+      const noWayBack = oneWay(all.find((f) => f.path === folder));
+      const lock = await c.getMailboxLock(folder).catch(() => { throw new ToolError('NOT_FOUND', '그런 편지함이 없어요. mail_list_folders로 편지함 이름을 확인해 주세요.'); });
+      try {
+        // MOVE가 없으면 라이브러리가 복사한 뒤 지우는 방식으로 바꾼다. 지우는 일이 끼면 되돌릴 수 없어 하지 않는다
+        if (!c.capabilities.has('MOVE')) throw new ToolError('UNSUPPORTED', '메일 서버가 옮기기를 지원하지 않아요');
+        const found = await this.pick(c, uids);
+        if (!found.size) throw new ToolError('NOT_FOUND', '옮길 메일을 찾지 못했어요');
+        const r = await c.messageMove([...found.keys()].join(','), to, { uid: true });
+        if (!r) throw new ToolError('NAVER_IMAP', '메일을 옮기지 못했어요');
+        const trash = dest.specialUse === '\\Trash' || ['trash', 'deleted messages', '휴지통'].includes(dest.name.toLowerCase());
+        const moved = [...found.values()].map((m) => ({ uid: m.uid, newUid: r.uidMap?.get(m.uid) ?? null, from: m.from, subject: m.subject }));
+        const missing = uids.filter((u) => !found.has(u));
+        return {
+          moved: moved.length,
+          from: folder,
+          to,
+          messages: moved,
+          ...(missing.length ? { notFound: missing } : {}),
+          reversible: !noWayBack,
+          note: `${noWayBack ? '네이버가 막고 있어 원래 편지함으로는 되돌릴 수 없어요.' : `되돌리려면 folder에 「${to}」, to에 「${folder}」를 넣고 newUid로 다시 옮기면 돼요.`}${trash ? ' 휴지통의 메일은 시간이 지나면 네이버가 지울 수 있어요.' : ''}`,
+        };
+      } finally {
+        lock.release();
+      }
+    });
+  }
+
+  async mark(folder: string, uidList: number[], o: { read?: boolean; starred?: boolean }) {
+    this.mustOrganize();
+    if (o.read === undefined && o.starred === undefined) throw new ToolError('BAD_INPUT', 'read나 starred 중 하나는 넣어 주세요');
+    const uids = [...new Set(uidList)];
+    return this.withClient(async (c) => {
+      const lock = await c.getMailboxLock(folder).catch(() => { throw new ToolError('NOT_FOUND', '그런 편지함이 없어요. mail_list_folders로 편지함 이름을 확인해 주세요.'); });
+      try {
+        const found = await this.pick(c, uids);
+        if (!found.size) throw new ToolError('NOT_FOUND', '표시를 바꿀 메일을 찾지 못했어요');
+        const range = [...found.keys()].join(',');
+        const set = async (flag: string, value: boolean | undefined) => {
+          if (value === undefined) return;
+          const done = value ? await c.messageFlagsAdd(range, [flag], { uid: true }) : await c.messageFlagsRemove(range, [flag], { uid: true });
+          if (!done) throw new ToolError('NAVER_IMAP', '메일 표시를 바꾸지 못했어요');
+        };
+        await set('\\Seen', o.read);
+        await set('\\Flagged', o.starred);
+        // 서버에 실제로 남은 표시를 다시 읽어 돌려준다
+        const after = await this.pick(c, [...found.keys()]);
+        const missing = uids.filter((u) => !found.has(u));
+        return { changed: after.size, folder, messages: [...after.values()], ...(missing.length ? { notFound: missing } : {}) };
+      } finally {
+        lock.release();
+      }
     });
   }
 
@@ -300,6 +445,7 @@ export class MailService {
     const subject = m.subject ?? extra.subject;
     if (!subject) throw new ToolError('BAD_INPUT', '제목을 넣어 주세요');
     // Message-ID를 직접 정해 두면 보낸 뒤 돌려주는 값이 실제 메일과 같다 (2026-12-19 실측: 서버 응답 값은 달랐음)
+    const files = await loadFiles(this.cfg.attachDir, m.attachments ?? []);
     const messageId = `<${randomUUID()}@${this.fromAddress.split('@')[1] || 'naver.com'}>`;
     const mail = new MailComposer({
       messageId,
@@ -312,18 +458,21 @@ export class MailService {
       inReplyTo: extra.inReplyTo,
       references: extra.references,
       textEncoding: 'base64',
+      attachments: files.map((f) => ({ filename: f.filename, content: f.content })),
     });
-    return { raw: await mail.compile().build(), subject, extra, messageId };
+    const raw = await mail.compile().build();
+    if (raw.length > MESSAGE_MAX) throw tooLarge(raw.length);
+    return { raw, messageId, attached: files.length ? { attachments: files.map((f) => ({ filename: f.filename, size: f.size })) } : {} };
   }
 
   async draft(m: Message) {
     return this.withClient(async (c) => {
       const extra = await this.replyHeaders(c, m.replyTo);
-      const { raw } = await this.compose(m, extra);
+      const { raw, attached } = await this.compose(m, extra);
       const drafts = await this.special(c, '\\Drafts', this.cfg.draftsFolder);
       if (!drafts) throw new ToolError('NOT_FOUND', '임시보관함을 찾지 못했어요. NAVER_MCP_DRAFTS_FOLDER에 편지함 이름을 넣어 주세요.');
       const r = await c.append(drafts, raw, ['\\Draft', '\\Seen']);
-      return { saved: true, folder: drafts, uid: r && typeof r === 'object' && 'uid' in r ? r.uid ?? null : null };
+      return { saved: true, folder: drafts, uid: r && typeof r === 'object' && 'uid' in r ? r.uid ?? null : null, ...attached };
     });
   }
 
@@ -350,7 +499,7 @@ export class MailService {
   async send(m: Message) {
     if (!this.cfg.allowSend) throw new ToolError('DISABLED', '메일 보내기가 꺼져 있어요. 설정에서 「메일 바로 보내기 허용」을 켜면 보낼 수 있어요.');
     const extra = m.replyTo ? await this.withClient((c) => this.replyHeaders(c, m.replyTo)) : {};
-    const { raw, messageId } = await this.compose(m, extra);
+    const { raw, messageId, attached } = await this.compose(m, extra);
     const transport = nodemailer.createTransport({
       host: this.cfg.smtp.host,
       port: this.cfg.smtp.port,
@@ -361,7 +510,7 @@ export class MailService {
     const rcpt = [m.to, m.cc, m.bcc].flat().filter((x): x is string => !!x);
     try {
       const info = await transport.sendMail({ envelope: { from: this.fromAddress, to: rcpt }, raw });
-      return { sent: true, messageId, accepted: info.accepted.length, rejected: info.rejected.length };
+      return { sent: true, messageId, accepted: info.accepted.length, rejected: info.rejected.length, ...attached };
     } catch (err) {
       const e = err as { code?: string; responseCode?: number };
       if (e?.code === 'EAUTH') throw new ToolError('NAVER_AUTH', '네이버 메일(SMTP) 로그인에 실패했어요. 아이디와 애플리케이션 비밀번호, IMAP/SMTP 사용 설정을 확인해 주세요.');
@@ -388,4 +537,5 @@ export interface Message {
   subject?: string;
   text: string;
   replyTo?: { folder: string; uid: number };
+  attachments?: string[];
 }

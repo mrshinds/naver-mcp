@@ -45,7 +45,7 @@ test('manifest: 환경 변수마다 설정 칸이 있고 비밀 칸 · 위험한
   }
   for (const k of ['naver_app_password', 'maps_client_secret']) assert.equal(manifest.user_config[k].sensitive, true, k);
   for (const k of ['naver_id', 'maps_client_id', 'home']) assert.notEqual(manifest.user_config[k].sensitive, true, k);
-  for (const k of ['allow_send', 'allow_delete']) {
+  for (const k of ['allow_send', 'allow_delete', 'allow_organize']) {
     assert.equal(manifest.user_config[k].type, 'boolean');
     assert.equal(manifest.user_config[k].default, false);
   }
@@ -79,12 +79,14 @@ test('아이디 · 비밀번호만 넣고 설치 → 메일 · 캘린더 켜짐,
   try {
     const t = await s.tools();
     assert.ok(t.includes('mail_search') && t.includes('calendar_events'));
-    assert.ok(!t.includes('mail_send') && !t.includes('calendar_delete_event'));
+    assert.ok(!t.includes('mail_send') && !t.includes('calendar_delete_event') && !t.includes('mail_move') && !t.includes('mail_mark'));
     assert.ok(!t.some((x) => x.startsWith('map_')));
     // 첨부 저장 폴더 칸은 비워 둠 → 글자 그대로 넘어온 값을 폴더로 쓰면 안 됨
     assert.equal(s.cfg.env.NAVER_MCP_DOWNLOAD_DIR, '${user_config.download_dir}');
     const att = (await s.client.listTools()).tools.find((x) => x.name === 'mail_get_attachment');
     assert.match(att.description, /5MB 이하/, '빈 칸을 폴더로 쓰지 않음');
+    const draft = (await s.client.listTools()).tools.find((x) => x.name === 'mail_create_draft');
+    assert.equal(draft.inputSchema.properties.attachments, undefined, '첨부할 파일 폴더도 마찬가지');
     const r = await s.client.callTool({ name: 'naver_mcp_check', arguments: {} });
     const text = r.content[0].text;
     assert.match(text, /^메일\s+정상\s+편지함/m);

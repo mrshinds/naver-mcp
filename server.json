@@ -7,13 +7,13 @@
     "url": "https://github.com/mrshinds/naver-mcp",
     "source": "github"
   },
-  "version": "0.4.1",
+  "version": "0.5.0",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "naver-mcp",
-      "version": "0.4.1",
+      "version": "0.5.0",
       "transport": {
         "type": "stdio"
       },
@@ -49,6 +49,25 @@
           "isSecret": false
         },
         {
+          "name": "NAVER_MCP_PLACES",
+          "description": "Named places you visit often, as name=address; name=address",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "NAVER_MCP_ATTACH_DIR",
+          "description": "Folder whose files may be attached to mail (attachments are off when empty)",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "NAVER_MCP_ALLOW_ORGANIZE",
+          "description": "Set true to expose mail_move and mail_mark (off by default)",
+          "isRequired": false,
+          "isSecret": false,
+          "default": "false"
+        },
+        {
           "name": "NAVER_MCP_ALLOW_SEND",
           "description": "Set true to expose mail_send (off by default)",
           "isRequired": false,
@@ -66,8 +85,8 @@
     },
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/mrshinds/naver-mcp/releases/download/v0.4.1/naver-mcp-0.4.1.mcpb",
-      "version": "0.4.1",
+      "identifier": "https://github.com/mrshinds/naver-mcp/releases/download/v0.5.0/naver-mcp-0.5.0.mcpb",
+      "version": "0.5.0",
       "fileSha256": "cfc2eb0593380f9c4fac8dc7018c1279206aa3171cd0d7207bb56c80bc49ef9e",
       "transport": {
         "type": "stdio"

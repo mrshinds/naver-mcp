@@ -4,7 +4,7 @@
   "display_name": "네이버 메일 · 캘린더 · 지도 (naver-mcp)",
   "version": "0.0.0",
   "description": "네이버 메일과 캘린더, 지도를 Claude에서 함께 써요. 일정 장소까지 몇 시에 나서야 하는지도 알려 줘요.",
-  "long_description": "Claude에서 네이버 메일을 찾아 읽고 임시저장할 수 있어요. 네이버 캘린더 일정을 보고 만들고 수정할 수 있어요. 네이버 지도로 주소와 장소, 자동차 길을 찾을 수 있어요.\n\n「내일 회의 몇 시에 나가야 해?」라고 물으면 일정 장소까지 걸리는 시간을 구해 나설 시각을 알려 줘요.\n\n- 인증 정보를 넣은 기능만 켜져요.\n- 메일 바로 보내기와 일정 삭제는 처음에 꺼져 있어요.\n- 설치한 뒤 「연결 점검해 줘」라고 하면 기능마다 설정이 맞는지 확인해요.\n\n네이버가 만든 프로그램이 아니에요. 개인이 만든 오픈소스예요.",
+  "long_description": "Claude에서 네이버 메일을 찾아 읽고 임시저장할 수 있어요. 네이버 캘린더 일정을 보고 만들고 수정할 수 있어요. 네이버 지도로 주소와 자동차 길을 찾을 수 있어요.\n\n「내일 회의 몇 시에 나가야 해?」라고 물으면 일정 장소까지 걸리는 시간을 구해 나설 시각을 알려 줘요.\n\n- 인증 정보를 넣은 기능만 켜져요.\n- 메일 바로 보내기, 메일 정리, 일정 삭제는 처음에 꺼져 있어요.\n- 설치한 뒤 「연결 점검해 줘」라고 하면 기능마다 설정이 맞는지 확인해요.\n\n네이버가 만든 프로그램이 아니에요. 개인이 만든 오픈소스예요.",
   "author": {
     "name": "mrshinds",
     "url": "https://github.com/mrshinds"
@@ -47,7 +47,10 @@
         "NAVER_MCP_HOME": "${user_config.home}",
         "NAVER_MCP_ALLOW_SEND": "${user_config.allow_send}",
         "NAVER_MCP_ALLOW_DELETE": "${user_config.allow_delete}",
-        "NAVER_MCP_DOWNLOAD_DIR": "${user_config.download_dir}"
+        "NAVER_MCP_DOWNLOAD_DIR": "${user_config.download_dir}",
+        "NAVER_MCP_PLACES": "${user_config.places}",
+        "NAVER_MCP_ALLOW_ORGANIZE": "${user_config.allow_organize}",
+        "NAVER_MCP_ATTACH_DIR": "${user_config.attach_dir}"
       }
     }
   },
@@ -87,6 +90,13 @@
       "required": false,
       "default": ""
     },
+    "places": {
+      "type": "string",
+      "title": "자주 가는 곳",
+      "description": "회사=도로명 주소; 학원=도로명 주소 꼴로 적어요. 일정 장소에 이 이름을 적어 두면 주소가 없어도 나설 시각을 계산해요.",
+      "required": false,
+      "default": ""
+    },
     "allow_send": {
       "type": "boolean",
       "title": "메일 바로 보내기 허용",
@@ -101,10 +111,23 @@
       "required": false,
       "default": false
     },
+    "allow_organize": {
+      "type": "boolean",
+      "title": "메일 정리 허용",
+      "description": "켜면 메일을 다른 편지함으로 옮기고 읽음과 별표를 바꿀 수 있어요. 완전히 삭제하지는 않아요.",
+      "required": false,
+      "default": false
+    },
     "download_dir": {
       "type": "directory",
       "title": "첨부파일 저장 폴더",
       "description": "정해 두면 메일 첨부파일을 이 폴더에 저장해요. 비워 두면 5MB까지는 대화로 바로 받아요.",
+      "required": false
+    },
+    "attach_dir": {
+      "type": "directory",
+      "title": "첨부할 파일 폴더",
+      "description": "정해 두면 이 폴더에 있는 파일을 메일에 붙일 수 있어요. 다른 폴더의 파일은 붙이지 않아요.",
       "required": false
     }
   },
@@ -142,6 +165,14 @@
       "description": "메일 보내기 (허용했을 때만)"
     },
     {
+      "name": "mail_move",
+      "description": "메일 옮기기 (허용했을 때만)"
+    },
+    {
+      "name": "mail_mark",
+      "description": "읽음과 별표 바꾸기 (허용했을 때만)"
+    },
+    {
       "name": "calendar_list",
       "description": "캘린더 보기"
     },
@@ -155,7 +186,7 @@
     },
     {
       "name": "calendar_create_event",
-      "description": "일정 만들기"
+      "description": "일정 만들기 (반복과 알림 포함)"
     },
     {
       "name": "calendar_update_event",

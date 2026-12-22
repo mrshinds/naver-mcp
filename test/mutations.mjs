@@ -77,8 +77,36 @@ const MUTANTS = [
   {
     name: '10. 못 찾은 앞 메일을 알리지 않는 사본',
     file: 'src/mail/service.ts',
-    from: '.filter((id) => !have.has(id)).length',
-    to: '.filter(() => false).length',
+    from: '.filter((id) => !have.has(id)) };',
+    to: '.filter(() => false) };',
+    test: 'test/mail.test.mjs',
+  },
+  {
+    name: '11. 첨부 폴더 검사를 뺀 사본',
+    file: 'src/mail/attach.ts',
+    from: '  const rel = path.relative(root, target);',
+    to: '  if (root) return true;\n  const rel = path.relative(root, target);',
+    test: 'test/mail.test.mjs',
+  },
+  {
+    name: '12. 자주 가는 곳을 이름 일부만 같아도 맞추는 사본',
+    file: 'src/map/service.ts',
+    from: 'placeKey(p.name) === k)',
+    to: 'k.includes(placeKey(p.name)))',
+    test: 'test/combo.test.mjs',
+  },
+  {
+    name: '13. 메일 정리 허용을 기본 켜짐으로 바꾼 사본',
+    file: 'src/config.ts',
+    from: 'allowOrganize: on(env.NAVER_MCP_ALLOW_ORGANIZE)',
+    to: 'allowOrganize: !off(env.NAVER_MCP_ALLOW_ORGANIZE)',
+    test: 'test/tools.test.mjs',
+  },
+  {
+    name: '14. 메일 고유 번호를 소문자로 바꾸는 사본',
+    file: 'src/mail/service.ts',
+    from: "s.trim().replace(/^<|>$/g, '');",
+    to: "s.trim().replace(/^<|>$/g, '').toLowerCase();",
     test: 'test/mail.test.mjs',
   },
 ];

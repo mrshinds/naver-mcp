@@ -259,6 +259,18 @@ export interface EventFields {
   allDay?: boolean;
   location?: string;
   description?: string;
+  repeat?: Repeat;
+  reminders?: number[];
+}
+
+export const REPEAT_FREQ = ['daily', 'weekly', 'monthly', 'yearly'] as const;
+export const WEEKDAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'] as const;
+export interface Repeat {
+  freq: typeof REPEAT_FREQ[number];
+  interval?: number;
+  days?: (typeof WEEKDAYS[number])[];
+  until?: string;
+  count?: number;
 }
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -316,13 +328,93 @@ function touch(ev: any) {
   ev.updatePropertyWithValue('last-modified', now);
 }
 
+// 반복 규칙(RRULE). 시작 시각이 규칙에 맞지 않으면 프로그램마다 다르게 펼치므로 미리 거절한다
+function makeRule(r: Repeat, start: any, tz: string): any {
+  if (r.until && r.count) throw new ToolError('BAD_INPUT', '반복이 끝나는 날(until)과 횟수(count)는 하나만 넣어 주세요');
+  if (r.days?.length && r.freq !== 'weekly') throw new ToolError('BAD_INPUT', '요일(days)은 매주 반복에만 쓸 수 있어요');
+  const data: any = { freq: r.freq.toUpperCase() };
+  if (r.interval && r.interval > 1) data.interval = r.interval;
+  if (r.days?.length) {
+    const startDay = WEEKDAYS[new Date(Date.UTC(start.year, start.month - 1, start.day)).getUTCDay()];
+    if (!r.days.includes(startDay)) throw new ToolError('BAD_INPUT', '시작 날짜의 요일이 반복할 요일(days)에 들어 있어야 해요');
+    data.byday = WEEKDAYS.filter((d) => r.days!.includes(d));
+  }
+  if (r.count) data.count = r.count;
+  if (r.until) {
+    if (!DATE_RE.test(r.until)) throw new ToolError('BAD_INPUT', '반복이 끝나는 날은 YYYY-MM-DD 꼴로 넣어 주세요');
+    const day = makeTime(r.until, true, tz);
+    // 시각이 있는 일정의 끝은 UTC로 적어야 한다(RFC 5545). 그날의 일정까지 들어가게 그날 마지막 초로 한다
+    data.until = start.isDate ? day : I.Time.fromJSDate(new Date(toUtcMs(r.until, tz, { endOfDay: true }) - 1000), true);
+    if (epochMs(data.until) < epochMs(start)) throw new ToolError('BAD_INPUT', '반복이 끝나는 날이 시작 날짜보다 빨라요');
+  }
+  return I.Recur.fromData(data);
+}
+
+// 알림: 시작 몇 분 전인지의 목록. 종일 일정은 그날 0시가 기준이라 음수면 그날 0시 뒤다
+function setReminders(ev: any, minutes: number[] | undefined, allDay: boolean) {
+  if (minutes === undefined) return;
+  if (!allDay && minutes.some((m) => m < 0)) throw new ToolError('BAD_INPUT', '시작한 뒤에 울리는 알림(음수)은 종일 일정에만 넣을 수 있어요');
+  ev.removeAllSubcomponents('valarm');
+  for (const m of [...new Set(minutes)].sort((a, b) => a - b)) {
+    const al = new I.Component('valarm');
+    al.addPropertyWithValue('action', 'DISPLAY');
+    al.addPropertyWithValue('description', String(ev.getFirstPropertyValue('summary') || '알림'));
+    al.addPropertyWithValue('trigger', I.Duration.fromSeconds(-m * 60));
+    ev.addSubcomponent(al);
+  }
+}
+
+// 일정에 든 알림을 「시작 몇 분 전」으로 읽는다. 시각이 정해진 알림이나 끝 기준 알림도 시작 기준으로 바꾼다
+export function remindersOf(ev: any): number[] {
+  if (!ev) return [];
+  const out = new Set<number>();
+  const start = ev.getFirstPropertyValue('dtstart');
+  for (const al of ev.getAllSubcomponents('valarm')) {
+    const p = al.getFirstProperty('trigger');
+    const v = p?.getFirstValue();
+    if (!v) continue;
+    if (typeof v.toSeconds === 'function') {
+      const fromEnd = String(p.getParameter('related') || '').toUpperCase() === 'END' ? baseDuration(ev).toSeconds() : 0;
+      out.add(Math.round(-(v.toSeconds() + fromEnd) / 60) || 0);
+    } else if (start) {
+      out.add(Math.round((epochMs(start) - epochMs(v)) / 60000) || 0);
+    }
+  }
+  return [...out].sort((a, b) => a - b);
+}
+
+// 만든 일정과 서버가 저장한 일정에서 반복과 알림이 달라졌는지 본다
+export function storedDiffers(sent: string, stored: string): { repeat: boolean; reminders: boolean } {
+  const m = (ics: string) => {
+    const evs = parseIcs(ics).getAllSubcomponents('vevent');
+    return evs.find((v: any) => !v.hasProperty('recurrence-id')) || evs[0];
+  };
+  const [a, b] = [m(sent), m(stored)];
+  // 규칙은 같은 뜻이라도 다르게 적을 수 있어 글자가 아니라 펼친 날짜로 견준다
+  const days = (ics: string, ev: any) => {
+    const from = ev ? epochMs(ev.getFirstPropertyValue('dtstart')) : 0;
+    return expandResource(ics, { windowStartMs: from, windowEndMs: from + 6 * 366 * 86400000, maxIterations: 1200 }).instances.map((i) => epochMs(i.start)).join();
+  };
+  const endless = (ev: any) => { const r = ev?.getFirstPropertyValue('rrule'); return !!r && !r.until && !r.count; };
+  return {
+    repeat: days(sent, a) !== days(stored, b) || endless(a) !== endless(b),
+    reminders: remindersOf(a).join() !== remindersOf(b).join(),
+  };
+}
+
 export function buildNewIcs(f: Required<Pick<EventFields, 'title' | 'start'>> & EventFields, tz: string): { uid: string; ics: string } {
   ensureSeoul();
   const allDay = !!f.allDay;
-  const start = makeTime(f.start, allDay, tz);
+  // 반복은 벽시계 시각으로 되풀이돼야 한다. UTC로 적으면 요일이 하루 밀릴 수 있어 서울 시각으로 바꿔 둔다
+  if (f.repeat && !allDay && tz !== 'Asia/Seoul') throw new ToolError('UNSUPPORTED', '반복 일정은 시간대가 Asia/Seoul일 때만 만들 수 있어요');
+  const time = (s: string) => {
+    const t = makeTime(s, allDay, tz);
+    return f.repeat && !allDay && t.zone?.tzid !== 'Asia/Seoul' ? makeTime(formatInTz(epochMs(t), tz).slice(0, 19), false, tz) : t;
+  };
+  const start = time(f.start);
   let end: any;
   if (f.end) {
-    end = makeTime(f.end, allDay, tz);
+    end = time(f.end);
     if (allDay) end.adjust(1, 0, 0, 0); // 입력은 마지막 날(포함) → iCal 끝 날짜는 다음 날
   } else {
     end = start.clone();
@@ -346,6 +438,8 @@ export function buildNewIcs(f: Required<Pick<EventFields, 'title' | 'start'>> & 
   setText(ev, 'summary', f.title);
   setText(ev, 'location', f.location);
   setText(ev, 'description', f.description);
+  if (f.repeat) ev.addPropertyWithValue('rrule', makeRule(f.repeat, start, tz));
+  setReminders(ev, f.reminders, allDay);
   cal.addSubcomponent(ev);
   return { uid, ics: cal.toString() + '\r\n' };
 }
@@ -357,7 +451,7 @@ export function applyUpdate(ics: string, f: EventFields, tz: string): string {
   const master = vevents.find((v: any) => !v.hasProperty('recurrence-id')) || vevents[0];
   const recurring = master.hasProperty('rrule') || master.hasProperty('rdate') || vevents.length > 1;
   if ((f.start !== undefined || f.end !== undefined || f.allDay !== undefined) && recurring) {
-    throw new ToolError('UNSUPPORTED', '반복 일정의 날짜와 시각은 여기서 바꿀 수 없어요. 예외 날짜가 꼬일 수 있어서예요. 제목과 장소, 메모만 수정할 수 있어요.');
+    throw new ToolError('UNSUPPORTED', '반복 일정의 날짜와 시각은 여기서 바꿀 수 없어요. 예외 날짜가 꼬일 수 있어서예요. 제목과 장소, 메모, 알림만 수정할 수 있어요.');
   }
   const targets = recurring ? vevents : [master];
   for (const ev of targets) {
@@ -387,6 +481,7 @@ export function applyUpdate(ics: string, f: EventFields, tz: string): string {
     setTimeProp(master, 'dtend', end);
   }
   for (const ev of targets) {
+    setReminders(ev, f.reminders, !!ev.getFirstPropertyValue('dtstart')?.isDate);
     const seq = Number(ev.getFirstPropertyValue('sequence') || 0);
     ev.updatePropertyWithValue('sequence', seq + 1);
     touch(ev);
