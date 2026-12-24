@@ -3,7 +3,6 @@
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { createRequire } from 'node:module';
 import { loadConfig, type Config } from './config.js';
 import { MailService } from './mail/service.js';
 import { registerMailTools } from './mail/tools.js';
@@ -12,9 +11,9 @@ import { MapService } from './map/service.js';
 import { registerMapTools } from './map/tools.js';
 import { registerDepartureTool } from './combo/departure.js';
 import { registerCheckTool, runChecks, formatChecks } from './check.js';
+import { registerDayTool } from './combo/day.js';
+import { VERSION } from './version.js';
 import { log } from './util.js';
-
-const VERSION = (createRequire(import.meta.url)('../package.json') as { version: string }).version;
 
 export function createServer(cfg: Config) {
   const enabled: string[] = [];
@@ -31,6 +30,7 @@ export function createServer(cfg: Config) {
         cfg.mail?.allowSend ? 'mail_send는 받는 사람과 제목, 내용을 사용자에게 보여 주고 확인받은 뒤에만 써요.' : '',
         cfg.mail?.allowOrganize ? '메일을 옮기기 전에는 옮길 메일과 편지함을 사용자에게 보여 주고 확인을 받아요. 여러 통은 mail_move_preview로 미리 본 뒤 그 planId로 옮겨요.' : '',
         cfg.maps && cfg.places.length ? `자주 가는 곳으로 등록된 이름: ${cfg.places.map((p) => p.name).join(', ')}. 주소 대신 이 이름을 그대로 넣을 수 있어요.` : '',
+        cfg.maps ? '경로를 지도로 보여 달라고 하면 map_open으로 네이버 지도 창을 열고, map_open이 없으면 map_route_links의 링크를 줘요. 가게나 건물 이름만 알고 주소를 모르면 map_search_link로 네이버 지도에서 찾는 링크를 줘요.' : '',
         cfg.calendar ? '일정을 수정하거나 삭제하기 전에 calendar_get_event로 읽고 그 etag를 넘겨요.' : '',
         !enabled.length ? '켜진 기능이 없어요. naver_mcp_check로 무엇을 설정해야 하는지 사용자에게 알려 주세요.' : '',
         '설정이 안 되거나 오류가 나면 naver_mcp_check로 점검해요.',
@@ -40,7 +40,7 @@ export function createServer(cfg: Config) {
 
   let mail: MailService | null = null;
   let cal: CalendarService | null = null;
-  const map = new MapService(cfg.maps, cfg.places);
+  const map = new MapService(cfg.maps, cfg.places, cfg.car);
 
   if (cfg.mail) {
     mail = new MailService(cfg.mail);
@@ -50,8 +50,11 @@ export function createServer(cfg: Config) {
     cal = new CalendarService(cfg.calendar, cfg.timeZone);
     registerCalendarTools(server, cal, cfg.timeZone);
   }
-  registerMapTools(server, map);
-  if (cal && cfg.maps) registerDepartureTool(server, cal, map, cfg.timeZone, cfg.home);
+  registerMapTools(server, map, { openBrowser: cfg.openBrowser });
+  if (cal && cfg.maps) {
+    registerDepartureTool(server, cal, map, cfg.timeZone, cfg.home);
+    registerDayTool(server, cal, map, cfg.timeZone, cfg.home);
+  }
 
   // 연결 점검은 인증 정보가 없어도 늘 나온다 (무엇을 설정해야 하는지 알려 주는 도구라서)
   registerCheckTool(server, cfg);

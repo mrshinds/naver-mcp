@@ -2,7 +2,7 @@
 // 장소 이름 검색(NAVER API HUB 검색 API)은 쓰지 않는다. 이용약관이 검색 결과를 AI에 입력하는 것을 금지한다 (2026-09-20 시행)
 // 응답은 저장하거나 캐시하지 않는다.
 
-import { placeKey, type Config, type Place } from '../config.js';
+import { placeKey, type Car, type Config, type Place } from '../config.js';
 import { ToolError } from '../util.js';
 
 // input: 사람이 준 원래 글(일정 장소 칸 등). 링크 이름에는 쓰지 않는다
@@ -49,10 +49,31 @@ export function addressVariants(raw: string): string[] {
 export const DIRECTIONS_OPTIONS = ['trafast', 'tracomfort', 'traoptimal', 'traavoidtoll', 'traavoidcaronly'] as const;
 export type DirectionsOption = typeof DIRECTIONS_OPTIONS[number];
 
+export const OPTION_LABEL: Record<DirectionsOption, string> = {
+  trafast: '빠른 길', tracomfort: '편한 길', traoptimal: '최적', traavoidtoll: '무료 우선', traavoidcaronly: '자동차 전용 도로 피하기',
+};
+
+const NO_CAR: Car = { fuel: null, mileage: null, light: false };
+const FUEL_LABEL = { gasoline: '휘발유', highgradegasoline: '고급휘발유', diesel: '경유', lpg: 'LPG', electric: '전기' } as const;
+
+export interface SlowRoad { name: string; distanceKm: number; state: '서행' | '혼잡' }
+export interface Drive {
+  api: string;
+  option: DirectionsOption;
+  distanceKm: number;
+  durationMin: number;
+  tollFare: number | null;
+  taxiFare: number | null;
+  fuelPrice: number | null;
+  fuelBasis?: string;
+  slowRoads: SlowRoad[];
+  queriedAt: string | null;
+}
 export class MapService {
   constructor(
     private maps: Config['maps'],
     private places: Place[] = [],
+    private car: Car = NO_CAR,
     private fetchImpl: Fetch = globalThis.fetch,
   ) {}
 
@@ -149,32 +170,64 @@ export class MapService {
     return null;
   }
 
-  async driving(start: Point, goal: Point, waypoints: Point[] = [], option: DirectionsOption = 'trafast') {
+  async driving(start: Point, goal: Point, waypoints: Point[] = [], option: DirectionsOption = 'trafast'): Promise<Drive> {
+    return (await this.drives(start, goal, waypoints, [option]))[0];
+  }
+
+  // 한 번 조회로 길 종류를 셋까지 받는다
+  async drives(start: Point, goal: Point, waypoints: Point[], options: DirectionsOption[]): Promise<Drive[]> {
     if (waypoints.length > 15) throw new ToolError('BAD_INPUT', '경유지는 15곳까지 넣을 수 있어요');
     const api = waypoints.length > 5 ? 'directions15' : 'directions5';
     const u = new URL(api === 'directions15' ? '/map-direction-15/v1/driving' : '/map-direction/v1/driving', this.maps!.base);
     u.searchParams.set('start', `${start.lng},${start.lat}`);
     u.searchParams.set('goal', `${goal.lng},${goal.lat}`);
     if (waypoints.length) u.searchParams.set('waypoints', waypoints.map((w) => `${w.lng},${w.lat}`).join('|'));
-    u.searchParams.set('option', option);
+    u.searchParams.set('option', options.join(':'));
+    const { fuel, mileage, light } = this.car;
+    if (light) u.searchParams.set('cartype', '6');
+    if (fuel && fuel !== 'electric') u.searchParams.set('fueltype', fuel);
+    if (mileage && fuel !== 'electric') u.searchParams.set('mileage', String(mileage));
     const j = await this.getJson(u.toString(), this.mapsHeaders(), '자동차 길찾기');
     if (j.code !== 0) {
       const why: Record<number, string> = { 1: '출발지와 도착지가 같아요', 2: '출발지나 도착지 근처에 자동차 길이 없어요', 3: '자동차로 갈 수 없는 경로예요', 4: '경유지 근처에 자동차 길이 없어요', 5: '경로가 너무 길어요 (1,500km 이상)' };
       throw new ToolError('NO_ROUTE', why[j.code] || '자동차 길을 찾지 못했어요');
     }
-    const r = j.route?.[option]?.[0] || Object.values(j.route || {}).flat()[0];
-    if (!r?.summary) throw new ToolError('NO_ROUTE', '자동차 길을 찾지 못했어요');
-    const s = r.summary;
-    return {
-      api,
-      option,
-      distanceKm: Math.round(s.distance / 100) / 10,
-      // 올림: 보여 주는 분과 출발 시각 계산이 어긋나지 않고, 늦는 쪽으로 줄지 않게
-      durationMin: Math.ceil(s.duration / 60000),
-      tollFare: s.tollFare ?? null,
-      taxiFare: s.taxiFare ?? null,
-      fuelPrice: s.fuelPrice ?? null,
-      queriedAt: j.currentDateTime || null,
-    };
+    const out: Drive[] = [];
+    for (const option of options) {
+      const r = j.route?.[option]?.[0] ?? (options.length === 1 ? Object.values(j.route || {}).flat()[0] : null);
+      if (!r?.summary) continue;
+      const s = r.summary;
+      out.push({
+        api,
+        option,
+        distanceKm: Math.round(s.distance / 100) / 10,
+        // 올림: 보여 주는 분과 출발 시각 계산이 어긋나지 않고, 늦는 쪽으로 줄지 않게
+        durationMin: Math.ceil(s.duration / 60000),
+        tollFare: s.tollFare ?? null,
+        taxiFare: s.taxiFare ?? null,
+        ...(fuel === 'electric'
+          ? { fuelPrice: null }
+          : { fuelPrice: s.fuelPrice ?? null, fuelBasis: `${FUEL_LABEL[fuel ?? 'gasoline']} · ${mileage ?? 14}km/L${fuel || mileage ? '' : ' (기본값)'}` }),
+        slowRoads: slowRoads(r.section),
+        queriedAt: j.currentDateTime || null,
+      });
+    }
+    if (!out.length) throw new ToolError('NO_ROUTE', '자동차 길을 찾지 못했어요');
+    return out;
   }
+}
+
+// 막히는 도로만, 같은 이름은 합쳐서 긴 순서로 다섯 곳
+function slowRoads(sections: unknown): SlowRoad[] {
+  const sum = new Map<string, SlowRoad>();
+  for (const x of (Array.isArray(sections) ? sections : []) as { name?: string; distance?: number; congestion?: number }[]) {
+    const c = Number(x.congestion ?? 0);
+    if ((c !== 2 && c !== 3) || !x.name) continue;
+    const state = c === 3 ? '혼잡' : '서행';
+    const k = `${x.name}/${state}`;
+    const cur = sum.get(k) ?? { name: x.name, distanceKm: 0, state };
+    cur.distanceKm += (x.distance ?? 0) / 1000;
+    sum.set(k, cur);
+  }
+  return [...sum.values()].sort((a, b) => b.distanceKm - a.distanceKm).slice(0, 5).map((r) => ({ ...r, distanceKm: Math.round(r.distanceKm * 10) / 10 }));
 }

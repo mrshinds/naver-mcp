@@ -1,6 +1,7 @@
 // 설정은 환경 변수로만 받는다. 인증 정보가 있는 기능만 켜진다.
 
 import { canPickFiles } from './mail/pick.js';
+import { canOpenBrowser } from './map/open.js';
 
 export interface Config {
   timeZone: string;
@@ -26,7 +27,14 @@ export interface Config {
   home: string | null;
   places: Place[];
   placeErrors: number;
+  car: Car;
+  carErrors: number;
+  openBrowser: boolean;
 }
+
+// 내 차: 유류비와 통행료 계산에만 쓴다. 비워 두면 네이버 기본값(휘발유 · 14km/L · 소형차)
+export interface Car { fuel: Fuel | null; mileage: number | null; light: boolean }
+export type Fuel = 'gasoline' | 'highgradegasoline' | 'diesel' | 'lpg' | 'electric';
 
 // 자주 가는 곳: 사용자가 이름을 붙여 둔 주소
 export interface Place { name: string; address: string }
@@ -62,6 +70,24 @@ export function parsePlaces(raw: string | null): { places: Place[]; errors: numb
   return { places, errors };
 }
 
+const FUELS: Record<string, Fuel> = {
+  휘발유: 'gasoline', 가솔린: 'gasoline', gasoline: 'gasoline',
+  고급휘발유: 'highgradegasoline', highgradegasoline: 'highgradegasoline',
+  경유: 'diesel', 디젤: 'diesel', diesel: 'diesel',
+  lpg: 'lpg', 엘피지: 'lpg',
+  전기: 'electric', 전기차: 'electric', electric: 'electric',
+};
+
+export function parseCar(fuelRaw: string | null, mileageRaw: string | null, light: boolean): { car: Car; errors: number } {
+  let errors = 0;
+  const fuel = fuelRaw ? FUELS[placeKey(fuelRaw)] ?? null : null;
+  if (fuelRaw && !fuel) errors++;
+  const m = mileageRaw ? Number(mileageRaw.replace(/\s*km\s*\/\s*l\s*$/i, '')) : NaN;
+  const mileage = Number.isFinite(m) && m >= 1 && m <= 100 ? m : null;
+  if (mileageRaw && mileage === null) errors++;
+  return { car: { fuel, mileage, light }, errors };
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const user = val(env.NAVER_ID);
   const password = val(env.NAVER_APP_PASSWORD);
@@ -70,6 +96,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const mapsId = val(env.NAVER_MAPS_CLIENT_ID);
   const mapsKey = val(env.NAVER_MAPS_CLIENT_SECRET);
   const { places, errors: placeErrors } = parsePlaces(val(env.NAVER_MCP_PLACES));
+  const { car, errors: carErrors } = parseCar(val(env.NAVER_MCP_CAR_FUEL), val(env.NAVER_MCP_CAR_MILEAGE), on(env.NAVER_MCP_CAR_LIGHT));
 
   return {
     timeZone: val(env.NAVER_MCP_TIMEZONE) ?? 'Asia/Seoul',
@@ -108,5 +135,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     home: val(env.NAVER_MCP_HOME),
     places,
     placeErrors,
+    car,
+    carErrors,
+    openBrowser: canOpenBrowser() && !off(env.NAVER_MCP_OPEN_BROWSER),
   };
 }

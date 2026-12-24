@@ -39,7 +39,7 @@ test('메일 · 달력을 따로 끌 수 있음', async () => {
 });
 
 test('지도 열쇠만 → 지도 도구', async () => {
-  assert.deepEqual(await toolsWith(MAPS), ['map_driving_route', 'map_geocode', 'map_reverse_geocode', 'map_route_links']);
+  assert.deepEqual(await toolsWith(MAPS), ['map_compare_routes', 'map_driving_route', 'map_geocode', 'map_reverse_geocode', 'map_route_links', 'map_search_link']);
 });
 
 test('예전 장소 검색 열쇠만 있으면 켜지는 도구가 없음', async () => {

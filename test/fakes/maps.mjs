@@ -47,10 +47,19 @@ export function startMaps({ keyId, key, hubId, hubKey }) {
       const [gl, ga] = (u.searchParams.get('goal') || '').split(',').map(Number);
       if (sl === gl && sa === ga) return json(200, { code: 1, message: '출발지와 도착지가 동일합니다.' });
       const way = (u.searchParams.get('waypoints') || '').split('|').filter(Boolean).length;
-      const option = u.searchParams.get('option') || 'traoptimal';
+      const options = (u.searchParams.get('option') || 'traoptimal').split(':');
+      const section = [
+        { pointIndex: 0, pointCount: 10, distance: 2000, name: '모의대로', congestion: 1, speed: 50 },
+        { pointIndex: 10, pointCount: 10, distance: 1500, name: '가상로', congestion: 2, speed: 20 },
+        { pointIndex: 20, pointCount: 10, distance: 900, name: '예시길', congestion: 3, speed: 8 },
+      ];
       const dist = Math.round(Math.hypot(gl - sl, ga - sa) * 111000) + way * 1000;
       const duration = (sl === 127.06 ? 22 * 60000 + 24000 : 25 * 60000) + way * 5 * 60000; // 25분(경도 127.06에서 출발하면 22분 24초) + 경유지마다 5분
-      return json(200, { code: 0, message: '길찾기를 성공하였습니다.', currentDateTime: '2026-12-18T09:00:00', route: { [option]: [{ summary: { start: { location: [sl, sa] }, goal: { location: [gl, ga] }, distance: dist, duration, tollFare: 0, taxiFare: 15000, fuelPrice: 2500 }, path: [] }] } });
+      return json(200, { code: 0, message: '길찾기를 성공하였습니다.', currentDateTime: '2026-12-18T09:00:00', route: Object.fromEntries(options.map((o) => {
+        const free = o === 'traavoidtoll'; // 무료 우선은 12분 더 걸린다
+        const toll = options.length > 1 && !free ? 1900 : 0;
+        return [o, [{ summary: { start: { location: [sl, sa] }, goal: { location: [gl, ga] }, distance: dist + (free ? 3000 : 0), duration: duration + (free ? 12 * 60000 : 0), tollFare: toll, taxiFare: 15000, fuelPrice: 2500 }, path: [], section }]];
+      })) });
     }
     json(404, {});
   });

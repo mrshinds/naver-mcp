@@ -1,6 +1,6 @@
 {
   "name": "naver-mcp",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "네이버 메일, 네이버 캘린더, 네이버 지도를 Claude에서 쓸 수 있게 해 주는 MCP 서버 (Naver Mail, Calendar and Maps for Claude)",
   "mcpName": "io.github.mrshinds/naver-mcp",
   "type": "module",

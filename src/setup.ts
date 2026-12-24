@@ -19,6 +19,8 @@ const FIELDS: { key: string; ask: string; secret?: boolean; group: string }[] = 
   { key: 'NAVER_MAPS_CLIENT_SECRET', ask: 'Maps Client Secret', secret: true, group: '지도' },
   { key: 'NAVER_MCP_HOME', ask: '출발지 주소 (「몇 시에 나가야 해?」라고 물을 때 써요)', group: '출발지' },
   { key: 'NAVER_MCP_PLACES', ask: '자주 가는 곳 (회사=도로명 주소; 학원=도로명 주소)', group: '출발지' },
+  { key: 'NAVER_MCP_CAR_FUEL', ask: '내 차 연료 (휘발유, 고급휘발유, 경유, LPG, 전기. 유류비 계산에 써요)', group: '내 차' },
+  { key: 'NAVER_MCP_CAR_MILEAGE', ask: '내 차 연비 (km/L, 예: 12.5)', group: '내 차' },
   { key: 'NAVER_MCP_ATTACH_DIR', ask: '첨부할 파일 폴더 (비워 둬도 파일 선택 창에서 골라 붙일 수 있어요)', group: '파일 첨부' },
 ];
 
@@ -94,6 +96,7 @@ export async function runSetup(argv: string[]) {
     const env: Env = {};
     let group = '';
     for (const f of FIELDS) {
+      if (f.group === '내 차' && !env.NAVER_MAPS_CLIENT_ID) continue; // 지도를 쓰지 않으면 물을 필요가 없다
       if (f.group !== group) { group = f.group; console.log(`— ${group}`); }
       const v = await p.ask(`  ${f.ask}`, { secret: f.secret });
       if (v) env[f.key] = v;

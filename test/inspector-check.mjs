@@ -48,7 +48,7 @@ check('열쇠 없음 → 연결 점검 하나만', Array.isArray(none.tools) && 
 
 const all = await inspect(ENV, ['--method', 'tools/list']);
 const names = (all.tools || []).map((t) => t.name);
-check('모든 열쇠 → 도구 18개(파일 선택 창 · 보내기 · 정리 · 지우기 제외)', names.length === 18 && !names.includes('mail_pick_files') && !names.includes("mail_send") && !names.includes("mail_move") && !names.includes('calendar_delete_event'), names.join(' '));
+check('모든 열쇠 → 도구 21개(파일 선택 창 · 지도 창 · 보내기 · 정리 · 지우기 제외)', names.length === 21 && !names.includes('mail_pick_files') && !names.includes("mail_send") && !names.includes("mail_move") && !names.includes('calendar_delete_event'), names.join(' '));
 
 const onlyMaps = await inspect({ NAVER_MAPS_CLIENT_ID: 'a', NAVER_MAPS_CLIENT_SECRET: 'b' }, ['--method', 'tools/list']);
 check('지도 열쇠만 → 메일 · 달력 도구 숨음', (onlyMaps.tools || []).length > 0 && (onlyMaps.tools || []).every((t) => !/^(mail|calendar)_|plan_departure/.test(t.name)));

@@ -7,12 +7,12 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CalendarService } from '../calendar/tools.js';
 import { MapService, DIRECTIONS_OPTIONS, type Point } from '../map/service.js';
 import { pointSchema, mustResolve } from '../map/tools.js';
-import { routeLinks } from '../map/links.js';
+import { routeLinks, searchLinks } from '../map/links.js';
 import { formatInTz } from '../calendar/ics.js';
 import { ok, run, ToolError } from '../util.js';
 
 // 못 찾았을 때 다음에 할 일 (도구를 부르는 쪽에 주는 안내)
-const NEXT = '이 장소의 도로명 주소를 알면 destination에 넣어 다시 불러요. 따로 찾은 주소라면 사용자에게 그 주소를 보여 주고 맞는지 확인해요.';
+const NEXT = '이 장소의 도로명 주소를 알면 destination에 넣어 다시 불러요. 따로 찾은 주소라면 사용자에게 그 주소를 보여 주고 맞는지 확인해요. 모르면 search의 링크를 사용자에게 주고 네이버 지도에서 찾게 해요.';
 
 // 무엇으로 계산했는지 한 줄로
 function basisOf(to: Point, given: boolean): string | null {
@@ -47,7 +47,7 @@ export function registerDepartureTool(server: McpServer, cal: CalendarService, m
       }
       to = await map.resolve(view.location);
       if (!to) {
-        return ok({ status: 'PLACE_NOT_FOUND', message: '장소를 찾지 못했어요. 일정에 적힌 장소가 도로명 주소가 아니면 위치를 찾지 못해요.', next: NEXT, event });
+        return ok({ status: 'PLACE_NOT_FOUND', message: '장소를 찾지 못했어요. 일정에 적힌 장소가 도로명 주소가 아니면 위치를 찾지 못해요.', next: NEXT, search: searchLinks(view.location), event });
       }
     }
     const originInput = a.origin ?? home;

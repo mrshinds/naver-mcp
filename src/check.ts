@@ -8,6 +8,7 @@ import type { Config } from './config.js';
 import { MailService } from './mail/service.js';
 import { NaverCalDAV } from './calendar/caldav.js';
 import { MapService } from './map/service.js';
+import { VERSION } from './version.js';
 import { ToolError, ok, run } from './util.js';
 
 export type Status = 'ok' | 'off' | 'warn' | 'fail';
@@ -94,6 +95,14 @@ async function checkPlaces(cfg: Config): Promise<CheckItem[]> {
   return [{ feature, status: 'warn', detail: parts.join(' · '), fix }];
 }
 
+function checkCar(cfg: Config): CheckItem[] {
+  const feature = '내 차';
+  if (cfg.carErrors) return [{ feature, status: 'warn', detail: '연료나 연비를 읽지 못했어요', fix: '연료는 휘발유, 고급휘발유, 경유, LPG, 전기 중 하나로, 연비는 12.5처럼 숫자로 적어 주세요.' }];
+  const { fuel, mileage, light } = cfg.car;
+  if (!fuel && !mileage && !light) return [{ feature, status: 'off', detail: '연료와 연비를 적으면 유류비를 내 차 기준으로 계산해요' }];
+  return [{ feature, status: 'ok', detail: fuel === 'electric' ? '전기차라 유류비는 계산하지 않아요' : '유류비를 내 차 기준으로 계산해요' }];
+}
+
 async function checkCalendar(cfg: Config): Promise<CheckItem[]> {
   if (!cfg.calendar) {
     return [{ feature: '캘린더', status: 'off', detail: '네이버 아이디와 애플리케이션 비밀번호가 없어요', fix: FIX.naverKey }];
@@ -143,7 +152,7 @@ export async function runChecks(cfg: Config): Promise<CheckItem[]> {
   } else {
     items.push({ feature: '출발 시각', status: 'ok', detail: '출발지가 설정돼 있어요' });
   }
-  items.push(...places);
+  items.push(...places, ...checkCar(cfg));
   return items;
 }
 
@@ -171,7 +180,7 @@ export function formatChecks(items: CheckItem[]): string {
         : items.some((x) => x.status === 'off')
           ? '연결 점검 결과: 켜진 기능은 모두 정상이에요.'
           : '연결 점검 결과: 모두 정상이에요.';
-  return [head, '', ...lines].join('\n');
+  return [head, '', ...lines, '', `naver-mcp ${VERSION}`].join('\n');
 }
 
 export function registerCheckTool(server: McpServer, cfg: Config) {
@@ -182,7 +191,7 @@ export function registerCheckTool(server: McpServer, cfg: Config) {
     annotations: { readOnlyHint: true, openWorldHint: true },
   }, async (a) => run(async () => {
     const items = await runChecks(cfg);
-    const res = ok({ items }, formatChecks(items));
+    const res = ok({ version: VERSION, items }, formatChecks(items));
     if (!a.verbose) res.content = [{ type: 'text', text: formatChecks(items) }];
     return res;
   }));

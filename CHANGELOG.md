@@ -1,5 +1,24 @@
 # 변경 내역
 
+## 0.7.0 (2026-12-24)
+
+지도 기능을 넓혔습니다. 하루 일정의 이동 시간을 한 번에 확인하고, 길을 비교하고, 네이버 지도 창을 바로 열 수 있습니다.
+
+### 추가
+
+- 하루 일정을 시간순으로 이어 이동 시간과 나설 시각, 시간이 모자란 구간을 알려 주는 `plan_day`를 추가했습니다.
+- 길 종류를 최대 3가지까지 시간, 거리, 통행료, 유류비로 비교하는 `map_compare_routes`를 추가했습니다.
+- 네이버 지도 경로를 컴퓨터의 브라우저에 여는 `map_open`을 추가했습니다. Windows와 macOS를 지원하며, macOS는 아직 실제 기기로 확인하지 못했습니다. 쓰지 않으려면 `NAVER_MCP_OPEN_BROWSER`를 `off`로 설정합니다.
+- 가게나 건물 이름으로 네이버 지도에서 찾는 링크를 만드는 `map_search_link`를 추가했습니다. 검색 결과는 네이버 지도에서만 보이고 Claude로 전달되지 않습니다.
+- 설정에 「내 차 연료」, 「내 차 연비」, 「경차」를 추가했습니다. 유류비와 통행료 계산에 사용합니다.
+
+### 변경
+
+- 자동차 경로에 서행하거나 혼잡한 도로 이름과 길이를 함께 표시합니다.
+- 길찾기 링크에 자전거와 내비 바로 시작을 추가했습니다.
+- 일정의 장소를 찾지 못하면 네이버 지도에서 그 이름을 찾는 링크를 함께 반환합니다.
+- 연결 점검 결과에 설치된 버전을 표시합니다.
+
 ## 0.6.0 (2026-12-24)
 
 메일함을 정리하는 기능을 추가했습니다. 보낸 곳별로 메일을 세고, 미리 본 메일을 한꺼번에 옮기고, 편지함을 만들거나 바꿀 수 있습니다.
@@ -108,6 +127,8 @@
 - 설치 파일(.mcpb): 아이디와 비밀번호를 필수 항목으로 지정해 설치 시 설정 화면이 열리도록 했습니다.
 
 ## English
+
+0.7.0 extends the map tools: `plan_day` checks driving time between the events of a day, `map_compare_routes` compares up to three route types, `map_open` opens Naver Map in the computer's browser, and `map_search_link` builds a place-name search link without reading any results. The connection check now shows the installed version.
 
 0.6.0 adds mailbox tidying: `mail_count_senders`, bulk moves with a preview and one-step undo (`mail_move_preview`, `mail_move`), and folder create, rename and delete (empty folders only).
 

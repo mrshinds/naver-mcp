@@ -144,6 +144,20 @@ const MUTANTS = [
     to: "const here = await c.search({ all: true }, { uid: true }); if (Array.isArray(here)) for (const u of here) if (!chunk.includes(u)) chunk.push(u);",
     test: 'test/tidy.test.mjs',
   },
+  {
+    name: '20. 네이버 지도가 아닌 주소도 여는 사본',
+    file: 'src/map/open.ts',
+    from: "if (!/^https:",
+    to: "if (false && !/^https:",
+    test: 'test/map-more.test.mjs',
+  },
+  {
+    name: '21. 하루 동선에서 이동 시간이 모자라도 괜찮다고 하는 사본',
+    file: 'src/combo/day.ts',
+    from: "if (gapMin !== null && need > gapMin) {",
+    to: "if (gapMin !== null && need > gapMin + 9999) {",
+    test: 'test/map-more.test.mjs',
+  },
 ];
 
 let bad = 0;

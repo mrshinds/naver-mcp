@@ -50,7 +50,10 @@
         "NAVER_MCP_DOWNLOAD_DIR": "${user_config.download_dir}",
         "NAVER_MCP_PLACES": "${user_config.places}",
         "NAVER_MCP_ALLOW_ORGANIZE": "${user_config.allow_organize}",
-        "NAVER_MCP_ATTACH_DIR": "${user_config.attach_dir}"
+        "NAVER_MCP_ATTACH_DIR": "${user_config.attach_dir}",
+        "NAVER_MCP_CAR_FUEL": "${user_config.car_fuel}",
+        "NAVER_MCP_CAR_MILEAGE": "${user_config.car_mileage}",
+        "NAVER_MCP_CAR_LIGHT": "${user_config.car_light}"
       }
     }
   },
@@ -96,6 +99,27 @@
       "description": "회사=도로명 주소; 학원=도로명 주소 꼴로 적어요. 일정 장소에 이 이름을 적어 두면 주소가 없어도 나설 시각을 계산해요.",
       "required": false,
       "default": ""
+    },
+    "car_fuel": {
+      "type": "string",
+      "title": "내 차 연료",
+      "description": "휘발유, 고급휘발유, 경유, LPG, 전기 중 하나를 적어요. 유류비 계산에 써요. 비워 두면 휘발유로 계산해요.",
+      "required": false,
+      "default": ""
+    },
+    "car_mileage": {
+      "type": "string",
+      "title": "내 차 연비",
+      "description": "12.5처럼 숫자로 적어요 (km/L). 비워 두면 14로 계산해요.",
+      "required": false,
+      "default": ""
+    },
+    "car_light": {
+      "type": "boolean",
+      "title": "경차",
+      "description": "켜면 통행료를 경차 기준으로 계산해요.",
+      "required": false,
+      "default": false
     },
     "allow_send": {
       "type": "boolean",
@@ -233,12 +257,28 @@
       "description": "자동차 길찾기"
     },
     {
+      "name": "map_compare_routes",
+      "description": "길 종류별로 비교하기"
+    },
+    {
+      "name": "map_search_link",
+      "description": "가게 이름으로 네이버 지도 열기"
+    },
+    {
+      "name": "map_open",
+      "description": "컴퓨터에 네이버 지도 창 열기"
+    },
+    {
       "name": "map_route_links",
       "description": "길찾기 링크 만들기"
     },
     {
       "name": "plan_departure",
       "description": "출발 시각 알아보기"
+    },
+    {
+      "name": "plan_day",
+      "description": "하루 일정의 이동 시간 보기"
     }
   ],
   "tools_generated": true,
