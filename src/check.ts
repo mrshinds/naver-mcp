@@ -8,6 +8,8 @@ import type { Config } from './config.js';
 import { MailService } from './mail/service.js';
 import { NaverCalDAV } from './calendar/caldav.js';
 import { MapService } from './map/service.js';
+import { PlaceBook, type SavedPlace } from './map/places.js';
+import { workHoursText } from './config.js';
 import { VERSION } from './version.js';
 import { ToolError, ok, run } from './util.js';
 
@@ -75,12 +77,19 @@ async function checkMail(cfg: Config): Promise<CheckItem[]> {
 // 등록한 주소를 찾을 수 있는지만 본다. 주소는 결과에 넣지 않는다
 async function checkPlaces(cfg: Config): Promise<CheckItem[]> {
   const feature = '자주 가는 곳';
-  const fix = '설정의 「자주 가는 곳」에 「회사=도로명 주소; 학원=도로명 주소」 꼴로 적어 주세요.';
-  if (!cfg.places.length && !cfg.placeErrors) return [{ feature, status: 'off', detail: '등록하면 주소 대신 「회사」 같은 이름을 쓸 수 있어요' }];
+  const fix = '대화에서 주소를 다시 알려 주거나, 설정에 적은 곳이면 「회사=도로명 주소; 학원=도로명 주소」 꼴로 고쳐 주세요.';
+  const book = new PlaceBook(cfg.placesFile, cfg.places);
+  let list: SavedPlace[];
+  try {
+    list = book.all();
+  } catch (err) {
+    return [{ feature, status: 'warn', detail: why(err).message }];
+  }
+  if (!list.length && !cfg.placeErrors) return [{ feature, status: 'off', detail: '「회사는 세종대로 110으로 등록해 줘」처럼 말하면 등록해요' }];
   if (!cfg.maps) return [{ feature, status: 'warn', detail: '지도 인증 정보가 있어야 쓸 수 있어요' }];
-  const map = new MapService(cfg.maps, cfg.places);
+  const map = new MapService(cfg.maps, () => list);
   const bad: string[] = [];
-  for (const p of cfg.places) {
+  for (const p of list) {
     try {
       await withTimeout(map.resolve(p.name));
     } catch (err) {
@@ -89,10 +98,20 @@ async function checkPlaces(cfg: Config): Promise<CheckItem[]> {
       bad.push(p.name);
     }
   }
-  const good = cfg.places.length - bad.length;
+  const good = list.length - bad.length;
   if (!bad.length && !cfg.placeErrors) return [{ feature, status: 'ok', detail: `${good}곳의 주소를 찾았어요` }];
   const parts = [bad.length ? `주소를 찾지 못한 곳: ${bad.join(', ')}` : '', cfg.placeErrors ? `읽지 못한 항목 ${cfg.placeErrors}개` : ''].filter(Boolean);
   return [{ feature, status: 'warn', detail: parts.join(' · '), fix }];
+}
+
+function checkWork(cfg: Config): CheckItem[] {
+  const feature = '근무 시간';
+  if (cfg.workError) return [{ feature, status: 'warn', detail: '근무 시간을 읽지 못했어요', fix: '설정의 「근무 시간」에 「평일 09:00-18:00」이나 「월수금 10:00-17:00」 꼴로 적어 주세요.' }];
+  if (!cfg.work) return [{ feature, status: 'off', detail: '적어 두면 근무 시간 일정은 회사에서 출발하는 것으로 계산해요' }];
+  const has = new MapService(cfg.maps, () => new PlaceBook(cfg.placesFile, cfg.places).usable()).savedPlace('회사');
+  return has
+    ? [{ feature, status: 'ok', detail: `${workHoursText(cfg.work)} 일정은 회사에서 출발해요` }]
+    : [{ feature, status: 'warn', detail: '「회사」가 등록돼 있지 않아 쓸 수 없어요', fix: '대화에서 「회사는 세종대로 110으로 등록해 줘」처럼 말해 주세요.' }];
 }
 
 function checkCar(cfg: Config): CheckItem[] {
@@ -147,12 +166,12 @@ export async function runChecks(cfg: Config): Promise<CheckItem[]> {
     items.push({ feature: '출발 시각', status: 'off', detail: '캘린더와 지도가 모두 켜져 있어야 해요' });
   } else if (!calOk || !mapsOk) {
     items.push({ feature: '출발 시각', status: 'warn', detail: '캘린더나 지도 연결에 오류가 있어 쓸 수 없어요' });
-  } else if (!cfg.home) {
-    items.push({ feature: '출발 시각', status: 'warn', detail: '출발지가 없어 물을 때마다 출발지를 알려 줘야 해요', fix: '설정의 「출발지」 칸에 주소를 넣어 주세요.' });
+  } else if (!cfg.home && !new PlaceBook(cfg.placesFile, cfg.places).usable().some((p) => p.name.trim() === '집')) {
+    items.push({ feature: '출발 시각', status: 'warn', detail: '출발지가 없어 물을 때마다 출발지를 알려 줘야 해요', fix: '대화에서 「집은 세종대로 110으로 등록해 줘」처럼 말하거나, 설정의 「출발지 주소」를 채워 주세요.' });
   } else {
     items.push({ feature: '출발 시각', status: 'ok', detail: '출발지가 설정돼 있어요' });
   }
-  items.push(...places, ...checkCar(cfg));
+  items.push(...places, ...checkWork(cfg), ...checkCar(cfg));
   return items;
 }
 

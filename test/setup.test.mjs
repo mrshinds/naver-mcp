@@ -26,7 +26,7 @@ after(async () => { await dav.close(); await imap.close(); await new Promise((r)
 function runSetup(answers, args = []) {
   return new Promise((resolve) => {
     const ch = spawn(process.execPath, [path.join(ROOT, 'dist/index.js'), 'setup', ...args], {
-      env: { PATH: process.env.PATH, NAVER_MCP_IMAP_HOST: '127.0.0.1', NAVER_MCP_IMAP_PORT: String(imap.port), NAVER_MCP_IMAP_SECURE: 'false', NAVER_MCP_CALDAV_URL: dav.url, NAVER_MCP_SMTP_HOST: '127.0.0.1', NAVER_MCP_SMTP_PORT: String(smtp.server.address().port), NAVER_MCP_SMTP_SECURE: 'false' },
+      env: { PATH: process.env.PATH, NAVER_MCP_PLACES_FILE: path.join(tmpdir(), 'naver-mcp-no-such-dir', 'places.json'), NAVER_MCP_IMAP_HOST: '127.0.0.1', NAVER_MCP_IMAP_PORT: String(imap.port), NAVER_MCP_IMAP_SECURE: 'false', NAVER_MCP_CALDAV_URL: dav.url, NAVER_MCP_SMTP_HOST: '127.0.0.1', NAVER_MCP_SMTP_PORT: String(smtp.server.address().port), NAVER_MCP_SMTP_SECURE: 'false' },
     });
     let out = '';
     ch.stdout.on('data', (d) => { out += d; });

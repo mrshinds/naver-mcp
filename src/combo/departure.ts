@@ -9,7 +9,8 @@ import { MapService, DIRECTIONS_OPTIONS, type Point } from '../map/service.js';
 import { pointSchema, mustResolve } from '../map/tools.js';
 import { routeLinks, searchLinks } from '../map/links.js';
 import { formatInTz } from '../calendar/ics.js';
-import { ok, run, ToolError } from '../util.js';
+import { pickStart, type Base, type Start } from './origin.js';
+import { ok, run } from '../util.js';
 
 // 못 찾았을 때 다음에 할 일 (도구를 부르는 쪽에 주는 안내)
 const NEXT = '이 장소의 도로명 주소를 알면 destination에 넣어 다시 불러요. 따로 찾은 주소라면 사용자에게 그 주소를 보여 주고 맞는지 확인해요. 모르면 search의 링크를 사용자에게 주고 네이버 지도에서 찾게 해요.';
@@ -20,14 +21,14 @@ function basisOf(to: Point, given: boolean): string | null {
   return given ? '일정에 적힌 장소 대신 따로 받은 도착지로 계산했어요' : null;
 }
 
-export function registerDepartureTool(server: McpServer, cal: CalendarService, map: MapService, tz: string, home: string | null) {
+export function registerDepartureTool(server: McpServer, cal: CalendarService, map: MapService, tz: string, cfg: Base) {
   server.registerTool('plan_departure', {
     title: '출발 시각 알아보기',
-    description: `캘린더 일정 하나의 장소까지 자동차로 걸리는 시간을 구해 몇 시에 나서야 하는지 알려 주고, 자동차, 대중교통, 도보 길찾기 링크도 함께 만들어요. 일정에 주소가 아니라 가게나 회의실 이름만 있으면 destination에 주소를 넣어요. 출발지를 비우면 ${home ? '설정해 둔 출발지(NAVER_MCP_HOME)' : 'NAVER_MCP_HOME'}에서 출발해요. 걸리는 시간은 지금 교통 상황 기준이라 실제로 나설 때는 달라질 수 있어요.`,
+    description: `캘린더 일정 하나의 장소까지 자동차로 걸리는 시간을 구해 몇 시에 나서야 하는지 알려 주고, 자동차, 대중교통, 도보 길찾기 링크도 함께 만들어요. 일정에 주소가 아니라 가게나 회의실 이름만 있으면 destination에 주소를 넣어요. 출발지를 비우면 설정해 둔 출발지나 「집」으로 등록한 곳에서 출발해요.${cfg.work ? ' 근무 시간에 시작하는 일정은 「회사」에서 출발하는 것으로 계산하니, 그날 쉬거나 재택이면 origin을 넣어요.' : ''} 걸리는 시간은 지금 교통 상황 기준이라 실제로 나설 때는 달라질 수 있어요.`,
     inputSchema: {
       eventId: z.string().describe('calendar_events가 돌려준 eventId'),
       date: z.string().optional().describe('반복 일정이면 그날(YYYY-MM-DD). 비우면 앞으로 다가올 첫 번째 일정'),
-      origin: pointSchema.optional().describe('출발지 (비우면 설정해 둔 출발지)'),
+      origin: pointSchema.optional().describe('출발지 (비우면 위에 적은 기본 출발지)'),
       destination: pointSchema.optional().describe('도착지 (비우면 일정에 적힌 장소)'),
       bufferMin: z.number().int().min(0).max(180).optional().describe('여유 시간(분, 기본값 10)'),
       option: z.enum(DIRECTIONS_OPTIONS).optional(),
@@ -45,22 +46,22 @@ export function registerDepartureTool(server: McpServer, cal: CalendarService, m
       if (!view.location) {
         return ok({ status: 'PLACE_NOT_FOUND', message: '장소를 찾지 못했어요. 일정에 장소가 비어 있어요.', next: NEXT, event });
       }
-      to = await map.resolve(view.location);
+      to = await map.resolveEvent(view.location);
       if (!to) {
         return ok({ status: 'PLACE_NOT_FOUND', message: '장소를 찾지 못했어요. 일정에 적힌 장소가 도로명 주소가 아니면 위치를 찾지 못해요.', next: NEXT, search: searchLinks(view.location), event });
       }
     }
-    const originInput = a.origin ?? home;
-    if (!originInput) throw new ToolError('BAD_INPUT', '출발지가 없어요. origin을 넣거나 설정에서 출발지를 정해 주세요.');
-    const from = await map.resolve(originInput);
-    if (!from) throw new ToolError('PLACE_NOT_FOUND', '출발지를 찾지 못했어요');
-
-    const route = await map.driving(from, to, [], a.option);
     const buffer = a.bufferMin ?? 10;
+    const start: Start = a.origin !== undefined
+      ? { at: await mustResolve(map, a.origin, '출발지') }
+      : await pickStart(map, view.allDay ? { ...cfg, work: null } : cfg, tz, { to, startMs: view.startMs, bufferMin: buffer, option: a.option });
+    const from = start.at;
+    const route = start.route ?? await map.driving(from, to, [], a.option);
     const links = routeLinks(from, to);
     const basis = basisOf(to, given);
     const base = {
       ...(basis ? { basis } : {}),
+      ...(start.basis ? { originBasis: start.basis } : {}),
       event,
       origin: from,
       destination: to,

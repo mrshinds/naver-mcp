@@ -158,6 +158,34 @@ const MUTANTS = [
     to: "if (gapMin !== null && need > gapMin + 9999) {",
     test: 'test/map-more.test.mjs',
   },
+  {
+    name: '22. 확인받지 않고 등록한 곳을 삭제하는 사본',
+    file: 'src/map/places.ts',
+    from: 'if (!a.confirm) return',
+    to: 'if (a.confirm === false) return',
+    test: 'test/places.test.mjs',
+  },
+  {
+    name: '23. 네이버가 돌려준 주소와 좌표까지 저장하는 사본',
+    file: 'src/map/places.ts',
+    from: 'places.map(({ name, address }) => ({ name, address }))',
+    to: 'places.map((p) => ({ ...p, lat: 37.5, lng: 127 }))',
+    test: 'test/places.test.mjs',
+  },
+  {
+    name: '24. 읽지 못한 파일을 빈 목록으로 보고 덮어쓰는 사본',
+    file: 'src/map/places.ts',
+    from: 'throw broken(); // 읽지',
+    to: 'return []; // 읽지',
+    test: 'test/places.test.mjs',
+  },
+  {
+    name: '25. 근무 시간이 아닌 일정도 회사에서 출발시키는 사본',
+    file: 'src/combo/origin.ts',
+    from: '|| min >= work.endMin',
+    to: '|| min < 0',
+    test: 'test/places.test.mjs',
+  },
 ];
 
 let bad = 0;

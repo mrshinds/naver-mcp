@@ -39,7 +39,7 @@ test('메일 · 달력을 따로 끌 수 있음', async () => {
 });
 
 test('지도 열쇠만 → 지도 도구', async () => {
-  assert.deepEqual(await toolsWith(MAPS), ['map_compare_routes', 'map_driving_route', 'map_geocode', 'map_reverse_geocode', 'map_route_links', 'map_search_link']);
+  assert.deepEqual(await toolsWith(MAPS), ['map_compare_routes', 'map_driving_route', 'map_geocode', 'map_reverse_geocode', 'map_route_links', 'map_search_link', 'place_delete', 'place_list', 'place_save']);
 });
 
 test('예전 장소 검색 열쇠만 있으면 켜지는 도구가 없음', async () => {
@@ -94,7 +94,7 @@ test('읽기 도구는 readOnlyHint, 쓰기 도구는 아님', async () => {
   try {
     const list = (await s.client.listTools()).tools;
     const ro = list.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name);
-    for (const n of ['mail_search', 'mail_read', 'calendar_events', 'map_geocode', 'plan_departure']) assert.ok(ro.includes(n), n);
-    for (const n of ['mail_create_draft', 'calendar_create_event', 'calendar_update_event']) assert.ok(!ro.includes(n), n);
+    for (const n of ['mail_search', 'mail_read', 'calendar_events', 'map_geocode', 'plan_departure', 'place_list']) assert.ok(ro.includes(n), n);
+    for (const n of ['mail_create_draft', 'calendar_create_event', 'calendar_update_event', 'place_save', 'place_delete']) assert.ok(!ro.includes(n), n);
   } finally { await s.close(); }
 });

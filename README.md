@@ -2,7 +2,7 @@
 
 [![npm](https://img.shields.io/npm/v/naver-mcp)](https://www.npmjs.com/package/naver-mcp) [![test](https://github.com/mrshinds/naver-mcp/actions/workflows/test.yml/badge.svg)](https://github.com/mrshinds/naver-mcp/actions/workflows/test.yml) [![license](https://img.shields.io/npm/l/naver-mcp)](LICENSE) [![naver-mcp MCP server](https://glama.ai/mcp/servers/mrshinds/naver-mcp/badges/score.svg)](https://glama.ai/mcp/servers/mrshinds/naver-mcp)
 
-네이버 메일, 네이버 캘린더, 네이버 지도를 Claude에서 쓸 수 있게 해 주는 MCP 서버입니다. 메일 검색과 읽기, 답장 임시저장과 파일 첨부, 일정 조회와 등록, 주소와 경로 검색을 지원하고, 일정 장소까지 걸리는 시간을 계산해 출발 시각과 하루 동선을 알려 주는 기능을 함께 제공합니다.
+네이버 메일, 네이버 캘린더, 네이버 지도를 Claude에서 쓸 수 있게 해 주는 MCP 서버입니다. 메일 검색과 읽기, 답장 임시저장과 파일 첨부, 일정 조회와 등록, 주소와 경로 검색을 지원하고, 일정 장소까지 걸리는 시간을 계산해 출발 시각과 하루 동선을 알려 주는 기능을 함께 제공합니다. 집이나 회사, 자주 가는 가게는 대화로 등록해 두고 이름으로 쓸 수 있습니다.
 
 ![2월 3일 시청 회의에 가려면 서울역에서 몇 시에 나서야 하는지 묻자, Claude가 naver-mcp로 일정과 길을 조회해 오후 1시 27분이라고 답하는 화면](https://raw.githubusercontent.com/mrshinds/naver-mcp/main/docs/demo.gif)
 
@@ -11,7 +11,7 @@
 - 인증 정보를 넣은 기능만 활성화됩니다. 인증 정보가 없는 기능의 도구는 목록에 노출하지 않습니다.
 - 메일 발송, 메일 정리, 일정 삭제는 기본으로 꺼져 있습니다.
 - 네이버가 공식으로 제공하는 방식(IMAP, SMTP, CalDAV, 네이버 클라우드 Maps)만 사용합니다.
-- 받은 데이터는 저장하거나 캐시하지 않습니다. 로그와 오류 메시지에는 비밀번호, 메일 내용, 일정 제목을 남기지 않습니다. 자세한 내용은 [PRIVACY.md](PRIVACY.md)를 참고하세요.
+- 네이버에서 받은 데이터는 저장하거나 캐시하지 않습니다. 사용자가 등록한 「자주 가는 곳」의 이름과 주소만 컴퓨터에 저장합니다. 로그와 오류 메시지에는 비밀번호, 메일 내용, 일정 제목을 남기지 않습니다. 자세한 내용은 [PRIVACY.md](PRIVACY.md)를 참고하세요.
 - 네이버와 무관한 개인 오픈소스 프로젝트입니다.
 
 > **English**: a local MCP server for Naver Mail (IMAP/SMTP), Naver Calendar (CalDAV) and Naver Maps. Install the `.mcpb` from [Releases](https://github.com/mrshinds/naver-mcp/releases) in Claude Desktop, or run `npx naver-mcp setup`. Sending mail, organizing mail and deleting events are off by default, and your credentials stay on your machine. Full summary at the bottom.
@@ -76,9 +76,10 @@ npx naver-mcp setup
 지도          정상  주소 검색 응답을 받았어요
 출발 시각     정상  출발지가 설정돼 있어요
 자주 가는 곳  정상  2곳의 주소를 찾았어요
+근무 시간     정상  평일 09:00~18:00 일정은 회사에서 출발해요
 내 차         정상  유류비를 내 차 기준으로 계산해요
 
-naver-mcp 0.7.0
+naver-mcp 0.8.0
 ```
 
 상태는 `정상`, `꺼짐`, `확인 필요`, `오류` 네 가지입니다. 설정을 고쳐야 하는 항목은 바로 아래 줄에 해결 방법을 표시합니다. 마지막 줄은 설치된 버전입니다.
@@ -89,6 +90,7 @@ naver-mcp 0.7.0
 - 「내일 오후 회의 몇 시에 나가야 해?」
 - 「내일 일정 이동 시간 괜찮아?」
 - 「회사에서 공항까지 경로 보여 줘. 무료 도로랑도 비교해 줘」
+- 「회사는 세종대로 110으로 등록해 줘」
 - 「지난주에 받은 견적 메일 찾아서 요약해 줘」
 - 「그 메일에 적힌 미팅을 내 캘린더에 넣어 줘」
 - 「답장 써서 임시보관함에 넣어 줘. 견적서 파일도 붙여 줘」
@@ -114,7 +116,11 @@ naver-mcp를 설치한 컴퓨터에서 Claude 데스크톱 앱이 열려 있으�
 
 ### 일정에 가게 이름만 있어도 출발 시각을 알 수 있습니까?
 
-주소를 알면 가능합니다. 네이버 지도 API는 주소만 찾으므로 가게 이름만으로는 위치를 알 수 없습니다. 대화에서 주소를 알려 주면 일정을 고치지 않고 그 주소로 계산합니다. 주소를 모르면 네이버 지도에서 그 이름을 찾는 링크를 받아 확인할 수 있습니다. 회사나 학원처럼 자주 가는 곳은 설정의 「자주 가는 곳」에 이름과 주소를 등록해 두면 일정에 이름만 적어도 됩니다.
+주소를 알면 가능합니다. 네이버 지도 API는 주소만 찾으므로 가게 이름만으로는 위치를 알 수 없습니다. 대화에서 주소를 알려 주면 일정을 고치지 않고 그 주소로 계산합니다. 주소를 모르면 네이버 지도에서 그 이름을 찾는 링크를 받아 확인할 수 있습니다. 가게 이름과 주소를 한 번 등록해 두면 다음부터는 일정에 이름만 적어도 됩니다.
+
+### 집이나 회사는 어떻게 등록합니까?
+
+대화에서 「회사는 세종대로 110으로 등록해 줘」라고 요청합니다. 네이버에서 주소를 확인한 뒤 이름과 주소를 컴퓨터에 저장합니다. 「등록한 곳 보여 줘」, 「회사 주소 바꿔 줘」, 「학원은 삭제해 줘」도 됩니다. 삭제하기 전에는 확인을 받습니다.
 
 ### 메일에 파일을 첨부하려면 어떻게 합니까?
 
@@ -161,6 +167,9 @@ naver-mcp를 설치한 컴퓨터에서 Claude 데스크톱 앱이 열려 있으�
 | | `map_open` | naver-mcp를 설치한 컴퓨터의 브라우저에 네이버 지도 경로나 검색 화면 열기 (Windows, macOS) |
 | | `map_search_link` | 가게나 건물 이름으로 네이버 지도에서 찾는 링크 생성 (검색 결과는 받지 않음) |
 | | `map_route_links` | 네이버 지도 앱 길찾기 링크 생성 (자동차, 대중교통, 도보, 자전거, 내비 바로 시작) |
+| 장소 | `place_list` | 등록한 「자주 가는 곳」의 이름과 주소 목록 |
+| | `place_save` | 이름과 주소 등록, 주소와 이름 변경 (네이버에서 찾은 주소만 등록) |
+| | `place_delete` | 등록한 곳 삭제 (확인을 받은 뒤 삭제) |
 | 조합 | `plan_departure` | 일정 장소까지의 자동차 소요 시간으로 출발 시각을 계산하고 길찾기 링크를 함께 반환 |
 | | `plan_day` | 하루 일정을 시간순으로 이어 일정 사이 이동 시간과 나설 시각, 시간이 모자란 구간을 계산 |
 | 점검 | `naver_mcp_check` | 연결 점검 (인증 정보가 없어도 항상 노출) |
@@ -185,8 +194,10 @@ naver-mcp를 설치한 컴퓨터에서 Claude 데스크톱 앱이 열려 있으�
 | `NAVER_MCP_ALLOW_SEND` | `false` | `true`면 `mail_send`를 노출합니다. 클라이언트가 발송 전에 확인을 받도록 `destructiveHint`를 붙입니다. |
 | `NAVER_MCP_ALLOW_DELETE` | `false` | `true`면 `calendar_delete_event`를 노출합니다. |
 | `NAVER_MCP_ALLOW_ORGANIZE` | `false` | `true`면 메일을 옮기고 표시를 바꾸는 도구와 편지함을 관리하는 도구를 노출합니다. |
-| `NAVER_MCP_HOME` | 없음 | `plan_departure`와 `plan_day`의 기본 출발지 (주소 또는 `위도,경도`) |
-| `NAVER_MCP_PLACES` | 없음 | 자주 가는 곳. `회사=도로명 주소; 학원=도로명 주소` 형식으로 적으며, 주소를 받는 모든 곳에서 이름을 쓸 수 있습니다. |
+| `NAVER_MCP_HOME` | 없음 | `plan_departure`와 `plan_day`의 기본 출발지 (주소 또는 `위도,경도`). 비워 두면 「집」으로 등록한 곳에서 출발합니다. |
+| `NAVER_MCP_PLACES` | 없음 | 설정에 직접 적는 자주 가는 곳. 대화로 등록한 곳과 함께 쓰며, 이름이 같으면 대화로 등록한 주소를 씁니다. `회사=도로명 주소; 학원=도로명 주소` 형식으로 적으며, 주소를 받는 모든 곳에서 이름을 쓸 수 있습니다. |
+| `NAVER_MCP_PLACES_FILE` | `~/.naver-mcp/places.json` | 대화로 등록한 곳을 저장할 파일 |
+| `NAVER_MCP_WORK_HOURS` | 없음 | 근무 시간. `평일 09:00-18:00`이나 `월수금 10:00-17:00`처럼 적습니다. 이 시간에 시작하는 일정은 「회사」에서 출발하는 것으로 계산합니다. |
 | `NAVER_MCP_CAR_FUEL` | 휘발유 | 유류비를 계산할 연료. `휘발유`, `고급휘발유`, `경유`, `LPG`, `전기` 중 하나이며, `전기`면 유류비를 계산하지 않습니다. |
 | `NAVER_MCP_CAR_MILEAGE` | 14 | 유류비를 계산할 연비 (km/L) |
 | `NAVER_MCP_CAR_LIGHT` | `false` | `true`면 통행료를 경차 기준으로 계산합니다. |
@@ -208,7 +219,9 @@ naver-mcp를 설치한 컴퓨터에서 Claude 데스크톱 앱이 열려 있으�
 - **일정 수정과 삭제**: 일정을 읽을 때 받은 etag를 `If-Match`로 보내므로, 그사이 다른 기기에서 바뀐 일정은 덮어쓰지 않습니다. 반복 일정은 예외 날짜가 꼬일 수 있어 날짜와 시각, 반복 규칙을 바꾸지 않고, 제목과 장소, 메모, 알림만 수정합니다.
 - **반복 일정**: 반복 규칙을 날짜별로 펼쳐서 반환합니다. 음력 기념일처럼 해마다 양력 날짜를 옮겨 둔 예외도 반영합니다. 반복이나 알림을 넣어 등록하면 저장된 일정을 다시 읽어 그대로 저장됐는지 확인합니다.
 - **종일 일정**: `end`는 마지막 날을 포함합니다.
-- **출발 시각**: 일정 시작 시각에서 자동차 소요 시간과 여유 시간(기본 10분)을 빼서 계산합니다. 소요 시간은 조회 시점의 교통 상황 기준입니다. 일정에 장소가 없거나 좌표를 찾지 못하면 추정하지 않고 찾지 못했다고 반환합니다. 「자주 가는 곳」은 띄어쓰기를 뺀 이름 전체가 같을 때만 적용합니다.
+- **출발 시각**: 일정 시작 시각에서 자동차 소요 시간과 여유 시간(기본 10분)을 빼서 계산합니다. 소요 시간은 조회 시점의 교통 상황 기준입니다. 일정에 장소가 없거나 좌표를 찾지 못하면 추정하지 않고 찾지 못했다고 반환합니다.
+- **자주 가는 곳**: 이름과 주소만 `~/.naver-mcp/places.json`에 저장하고, 위치는 쓸 때마다 네이버에서 다시 찾습니다. 번지까지 있는 주소만 등록하며, 비슷한 주소가 여러 곳이면 등록하지 않고 후보를 반환합니다. 띄어쓰기를 뺀 이름 전체가 같을 때 적용합니다. 일정의 장소는 「회사 3층」이나 「회사 (대회의실)」처럼 층과 호수, 괄호가 붙어 있어도 알아봅니다.
+- **근무 시간**: 기본으로 꺼져 있습니다. 시간을 적고 「회사」를 등록하면, 근무 시간에 시작하는 일정은 회사에서 출발하는 것으로 계산합니다. `plan_day`는 그날 첫 일정에만 적용하고, 다음 일정부터는 앞 일정의 장소에서 출발합니다. 근무를 시작하기 전에 나서야 하는 일정과 회사에서 열리는 일정은 기본 출발지에서 계산합니다. 공휴일과 휴가는 알지 못하므로 그날은 출발지를 함께 말해야 합니다.
 - **하루 동선**: 장소가 있는 일정만 시간순으로 이어 계산합니다. 일정 사이 시간이 소요 시간보다 짧으면 모자란 시간을, 여유 시간보다 짧으면 남는 시간을 표시합니다. 장소가 비어 있거나 온라인 일정으로 보이면 계산에서 빼고 따로 알려 줍니다. 여러 캘린더를 함께 쓰면 `calendars`로 볼 캘린더를 고를 수 있습니다. 앞으로의 교통량은 예측하지 않습니다.
 - **지도 창 열기**: 이 프로그램이 만든 `map.naver.com` 주소만 열고, 다른 주소는 거절합니다. 휴대폰에서 요청하면 창은 컴퓨터에 열리므로, 휴대폰에서는 함께 받은 링크를 누르면 됩니다. Windows에서 확인했고, macOS는 아직 실제 기기로 확인하지 못했습니다.
 - **한글 인코딩**: EUC-KR, ks_c_5601-1987로 인코딩된 오래된 메일도 제목과 내용이 깨지지 않습니다.
@@ -250,10 +263,11 @@ MIT
 - Events can be created with repeat rules and reminders. The saved event is read back to confirm that Naver kept them.
 - Threads are followed by Message-ID as well as subject, so replies with a changed subject are included. Parents that cannot be found are reported with their ids.
 - Calendar updates and deletes send `If-Match`, so changes made elsewhere are never overwritten. Recurring events, including lunar-calendar anniversaries stored as moved exceptions, are expanded per date.
-- Nothing is cached. Passwords, mail bodies and event titles never reach logs or error messages.
+- Nothing from Naver is cached. Passwords, mail bodies and event titles never reach logs or error messages.
 - Naver IMAP appears to expose only the latest 1,000 messages per folder. Search older mail on the web.
 - `map_compare_routes` compares up to three route types by time, toll and fuel cost. `map_open` opens Naver Map in the browser of the computer running naver-mcp (Windows and macOS). `map_search_link` only builds a link that searches Naver Map by place name; no search results are read.
-- Search by place name is not offered, because Naver's Search API terms prohibit feeding results to AI. Use a street address as the event location, pass the address as `destination`, or register names you use often in `NAVER_MCP_PLACES`.
+- Search by place name is not offered, because Naver's Search API terms prohibit feeding results to AI. Use a street address as the event location, pass the address as `destination`, or register the name and address once.
+- Say "register 회사 at &lt;address&gt;" and `place_save` checks the address with Naver, then keeps only the name and address in `~/.naver-mcp/places.json`. Registered names work wherever an address does, including event locations. With `NAVER_MCP_WORK_HOURS` set, events that start in work hours depart from the place named 회사.
 - Transit and walking times are not computed because Naver has no public API for them. Deep links into the Naver Map app are returned instead.
 - It also works from Claude on the web and mobile while Claude Desktop is open on the computer where naver-mcp is installed.
 

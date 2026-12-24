@@ -26,7 +26,7 @@ after(async () => { await dav.close(); await imap.close(); });
 // Claude 데스크톱이 하는 것처럼 설정 화면 값으로 실행 설정을 만들고 묶음 서버를 띄운다
 async function launch(userConfig, extraEnv = {}) {
   const cfg = await getMcpConfigForManifest({ manifest, extensionPath: STAGE, systemDirs: { HOME: '/tmp', DESKTOP: '/tmp', DOCUMENTS: '/tmp', DOWNLOADS: '/tmp' }, userConfig, pathSeparator: '/' });
-  const transport = new StdioClientTransport({ command: process.execPath, args: cfg.args, env: { PATH: process.env.PATH, ...cfg.env, ...extraEnv }, stderr: 'pipe' });
+  const transport = new StdioClientTransport({ command: process.execPath, args: cfg.args, env: { PATH: process.env.PATH, ...cfg.env, NAVER_MCP_PLACES_FILE: '/tmp/naver-mcp-no-such-dir/places.json', ...extraEnv }, stderr: 'pipe' });
   const client = new Client({ name: 'mcpb-test', version: '0' });
   await client.connect(transport);
   return { client, cfg, tools: async () => (await client.listTools()).tools.map((t) => t.name).sort(), close: () => client.close() };

@@ -28,7 +28,8 @@ export function startMaps({ keyId, key, hubId, hubKey }) {
     if (u.pathname === '/map-geocode/v2/geocode') {
       const q = u.searchParams.get('query');
       const p = PLACES[q];
-      const addresses = p && !p.hub ? [{ roadAddress: p.road, jibunAddress: p.road.replace('로', '동'), englishAddress: '', x: String(p.lng), y: String(p.lat), distance: 0 }] : [];
+      const list = p?.many ?? (p && !p.hub ? [p] : []); // many: 비슷한 주소가 여러 곳인 경우
+      const addresses = list.map((x) => ({ roadAddress: x.road, jibunAddress: x.road.replace('로', '동'), englishAddress: '', x: String(x.lng), y: String(x.lat), distance: 0 }));
       return json(200, { status: 'OK', meta: { totalCount: addresses.length }, addresses, errorMessage: '' });
     }
     if (u.pathname === '/map-reversegeocode/v2/gc') {

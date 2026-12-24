@@ -7,13 +7,13 @@
     "url": "https://github.com/mrshinds/naver-mcp",
     "source": "github"
   },
-  "version": "0.7.0",
+  "version": "0.8.0",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "naver-mcp",
-      "version": "0.7.0",
+      "version": "0.8.0",
       "transport": {
         "type": "stdio"
       },
@@ -51,6 +51,18 @@
         {
           "name": "NAVER_MCP_PLACES",
           "description": "Named places you visit often, as name=address; name=address",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "NAVER_MCP_WORK_HOURS",
+          "description": "Work hours such as 평일 09:00-18:00. Events starting in them depart from the place named 회사 (off by default)",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "NAVER_MCP_PLACES_FILE",
+          "description": "File that keeps places registered in chat (default ~/.naver-mcp/places.json)",
           "isRequired": false,
           "isSecret": false
         },
@@ -103,8 +115,8 @@
     },
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/mrshinds/naver-mcp/releases/download/v0.7.0/naver-mcp-0.7.0.mcpb",
-      "version": "0.7.0",
+      "identifier": "https://github.com/mrshinds/naver-mcp/releases/download/v0.8.0/naver-mcp-0.8.0.mcpb",
+      "version": "0.8.0",
       "fileSha256": "cfc2eb0593380f9c4fac8dc7018c1279206aa3171cd0d7207bb56c80bc49ef9e",
       "transport": {
         "type": "stdio"

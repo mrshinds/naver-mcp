@@ -49,6 +49,7 @@
         "NAVER_MCP_ALLOW_DELETE": "${user_config.allow_delete}",
         "NAVER_MCP_DOWNLOAD_DIR": "${user_config.download_dir}",
         "NAVER_MCP_PLACES": "${user_config.places}",
+        "NAVER_MCP_WORK_HOURS": "${user_config.work_hours}",
         "NAVER_MCP_ALLOW_ORGANIZE": "${user_config.allow_organize}",
         "NAVER_MCP_ATTACH_DIR": "${user_config.attach_dir}",
         "NAVER_MCP_CAR_FUEL": "${user_config.car_fuel}",
@@ -89,14 +90,21 @@
     "home": {
       "type": "string",
       "title": "출발지 주소",
-      "description": "「몇 시에 나가야 해?」라고 물을 때 출발지로 써요. 비워 두면 물을 때마다 출발지를 알려 주면 돼요.",
+      "description": "「몇 시에 나가야 해?」라고 물을 때 출발지로 써요. 비워 두면 「집」으로 등록한 곳에서 출발해요.",
       "required": false,
       "default": ""
     },
     "places": {
       "type": "string",
       "title": "자주 가는 곳",
-      "description": "회사=도로명 주소; 학원=도로명 주소 꼴로 적어요. 일정 장소에 이 이름을 적어 두면 주소가 없어도 나설 시각을 계산해요.",
+      "description": "비워 두고 대화에서 「회사는 세종대로 110으로 등록해 줘」처럼 말해도 돼요. 여기에 적으려면 회사=도로명 주소; 학원=도로명 주소 꼴로 적어요. 일정 장소에 이 이름이 있으면 등록한 주소로 계산해요.",
+      "required": false,
+      "default": ""
+    },
+    "work_hours": {
+      "type": "string",
+      "title": "근무 시간",
+      "description": "평일 09:00-18:00처럼 적으면, 이 시간에 시작하는 일정은 「회사」로 등록한 곳에서 출발하는 것으로 계산해요. 비워 두면 쓰지 않아요.",
       "required": false,
       "default": ""
     },
@@ -271,6 +279,18 @@
     {
       "name": "map_route_links",
       "description": "길찾기 링크 만들기"
+    },
+    {
+      "name": "place_list",
+      "description": "자주 가는 곳 보기"
+    },
+    {
+      "name": "place_save",
+      "description": "자주 가는 곳 등록하기"
+    },
+    {
+      "name": "place_delete",
+      "description": "자주 가는 곳 삭제하기"
     },
     {
       "name": "plan_departure",

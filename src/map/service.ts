@@ -72,7 +72,7 @@ export interface Drive {
 export class MapService {
   constructor(
     private maps: Config['maps'],
-    private places: Place[] = [],
+    private places: () => Place[] = () => [],
     private car: Car = NO_CAR,
     private fetchImpl: Fetch = globalThis.fetch,
   ) {}
@@ -148,7 +148,7 @@ export class MapService {
     const saved = this.savedPlace(s);
     if (saved) {
       const p = parseCoord(saved.address) ?? await this.lookup(saved.address);
-      if (!p) throw new ToolError('PLACE_NOT_FOUND', `자주 가는 곳 「${saved.name}」의 주소를 찾지 못했어요. 설정의 「자주 가는 곳」에 도로명 주소가 맞게 적혀 있는지 확인해 주세요.`);
+      if (!p) throw new ToolError('PLACE_NOT_FOUND', `자주 가는 곳 「${saved.name}」의 주소를 찾지 못했어요. 등록한 주소가 맞는지 확인해 주세요.`);
       return { ...p, input: s, place: saved.name };
     }
     return this.lookup(s);
@@ -156,7 +156,27 @@ export class MapService {
 
   savedPlace(name: string): Place | null {
     const k = placeKey(name);
-    return this.places.find((p) => placeKey(p.name) === k) ?? null;
+    return this.places().find((p) => placeKey(p.name) === k) ?? null;
+  }
+
+  // 일정에 적힌 장소. 주소로 찾지 못하면 「회사 3층」, 「회사 (대회의실)」처럼 등록한 이름에 세부가 붙은 경우인지 본다
+  async resolveEvent(location: string): Promise<Point | null> {
+    const p = await this.resolve(location);
+    if (p) return p;
+    for (const part of [location.split(/[,，(（\n]/)[0], ...addressVariants(location)]) {
+      const saved = this.savedPlace(part);
+      if (saved) return { ...(await this.resolve(saved.name))!, input: location };
+    }
+    return null;
+  }
+
+  // 등록하기 전에 주소를 확인한다. 같은 주소는 하나로 합친다
+  async candidates(address: string): Promise<(Point & { jibunAddress?: string })[]> {
+    for (const q of addressVariants(address)) {
+      const hits = await this.geocode(q);
+      if (hits.length) return [...new Map(hits.map((h) => [h.address, h])).values()];
+    }
+    return [];
   }
 
   private async lookup(s: string): Promise<Point | null> {

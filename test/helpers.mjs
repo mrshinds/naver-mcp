@@ -2,6 +2,8 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { fileURLToPath } from 'node:url';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import MailComposer from 'nodemailer/lib/mail-composer/index.js';
 import iconv from 'iconv-lite';
@@ -12,11 +14,14 @@ export const PASS = 'app-password-for-tests';
 export const KEYS = { keyId: 'maps-id', key: 'maps-secret', hubId: 'hub-id', hubKey: 'hub-secret' };
 
 // nodeArgs: 운영체제를 흉내 낼 때 먼저 불러올 파일 (test/fakes/as-platform.mjs)
+// 시험이 이 컴퓨터의 실제 「자주 가는 곳」을 건드리지 않게 늘 빈 자리를 준다
+const PLACES_FILE = path.join(mkdtempSync(path.join(tmpdir(), 'naver-mcp-places-')), 'none', 'places.json');
+
 export async function connect(env, { nodeArgs = [] } = {}) {
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [...nodeArgs, path.join(ROOT, 'dist/index.js')],
-    env: { PATH: process.env.PATH, ...(nodeArgs.length ? {} : { NAVER_MCP_FILE_PICKER: 'off' }), ...env },
+    env: { PATH: process.env.PATH, NAVER_MCP_PLACES_FILE: PLACES_FILE, ...(nodeArgs.length ? {} : { NAVER_MCP_FILE_PICKER: 'off' }), ...env },
     stderr: 'pipe',
   });
   let stderr = '';

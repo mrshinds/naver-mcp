@@ -1,6 +1,8 @@
 // MCP Inspector(CLI)로 도구 목록과 호출을 확인한다. 가짜 서버에 붙인다.
 //   node test/inspector-check.mjs
 import { spawn, spawnSync } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { startCalDAV } from './fakes/caldav.mjs';
 import { startMaps } from './fakes/maps.mjs';
@@ -18,6 +20,7 @@ const ENV = {
   NAVER_MCP_CALDAV_URL: dav.url,
   NAVER_MAPS_CLIENT_ID: KEYS.keyId, NAVER_MAPS_CLIENT_SECRET: KEYS.key, NAVER_MCP_MAPS_BASE: maps.url,
   NAVER_MCP_HOME: '가상시 예시길 22',
+  NAVER_MCP_PLACES_FILE: path.join(mkdtempSync(path.join(tmpdir(), 'naver-mcp-places-')), 'places.json'),
 };
 
 // 가짜 서버가 같은 프로세스에서 돌아서, 기다리는 동안 이벤트 루프를 막지 않게 비동기로 띄운다
@@ -48,7 +51,7 @@ check('열쇠 없음 → 연결 점검 하나만', Array.isArray(none.tools) && 
 
 const all = await inspect(ENV, ['--method', 'tools/list']);
 const names = (all.tools || []).map((t) => t.name);
-check('모든 열쇠 → 도구 21개(파일 선택 창 · 지도 창 · 보내기 · 정리 · 지우기 제외)', names.length === 21 && !names.includes('mail_pick_files') && !names.includes("mail_send") && !names.includes("mail_move") && !names.includes('calendar_delete_event'), names.join(' '));
+check('모든 열쇠 → 도구 24개(파일 선택 창 · 지도 창 · 보내기 · 정리 · 지우기 제외)', names.length === 24 && !names.includes('mail_pick_files') && !names.includes("mail_send") && !names.includes("mail_move") && !names.includes('calendar_delete_event'), names.join(' '));
 
 const onlyMaps = await inspect({ NAVER_MAPS_CLIENT_ID: 'a', NAVER_MAPS_CLIENT_SECRET: 'b' }, ['--method', 'tools/list']);
 check('지도 열쇠만 → 메일 · 달력 도구 숨음', (onlyMaps.tools || []).length > 0 && (onlyMaps.tools || []).every((t) => !/^(mail|calendar)_|plan_departure/.test(t.name)));
@@ -59,6 +62,8 @@ const calls = [
   ['calendar_events', ['--tool-arg', 'start=2026-12-20', '--tool-arg', 'end=2026-12-20']],
   ['mail_search', []],
   ['map_geocode', ['--tool-arg', 'address=가상시 테스트로 1']],
+  ['place_save', ['--tool-arg', 'name=회사', '--tool-arg', 'address=가상시 테스트로 1']],
+  ['place_list', []],
   ['plan_departure', ['--tool-arg', 'eventId=cal-personal/single.ics', '--tool-arg', 'date=2026-12-20']],
 ];
 for (const [tool, args] of calls) {

@@ -8,6 +8,7 @@ import { MapService, DIRECTIONS_OPTIONS, type Point } from '../map/service.js';
 import { pointSchema, mustResolve } from '../map/tools.js';
 import { routeLinks, searchLinks } from '../map/links.js';
 import { formatInTz, todayIn } from '../calendar/ics.js';
+import { homeInput, needOrigin, pickStart, WORK_PLACE, type Base, type Start } from './origin.js';
 import { ok, run, ToolError } from '../util.js';
 
 const ONLINE = /^\s*https?:\/\/|zoom|webex|google\s*meet|teams|온라인|화상|비대면/i;
@@ -18,13 +19,13 @@ const same = (a: Point, b: Point) => Math.abs(a.lat - b.lat) < 1e-5 && Math.abs(
 
 type Status = 'OK' | 'TIGHT' | 'SHORT' | 'OVERLAP' | 'NO_ROUTE';
 
-export function registerDayTool(server: McpServer, cal: CalendarService, map: MapService, tz: string, home: string | null) {
+export function registerDayTool(server: McpServer, cal: CalendarService, map: MapService, tz: string, cfg: Base) {
   server.registerTool('plan_day', {
     title: '하루 동선 보기',
-    description: `하루 일정을 시간순으로 이어, 일정 사이마다 자동차로 걸리는 시간과 나설 시각을 구하고 이동 시간이 모자란 구간을 알려 줘요. 「내일 일정 이동 괜찮아?」라고 물으면 써요. 첫 출발지를 비우면 ${home ? '설정해 둔 출발지' : 'NAVER_MCP_HOME'}에서 출발해요. 주소를 모르는 일정은 unplaced로 따로 알려 주니, 주소를 알면 places에 넣어 다시 불러요. 시간은 지금 교통 상황 기준이에요.`,
+    description: `하루 일정을 시간순으로 이어, 일정 사이마다 자동차로 걸리는 시간과 나설 시각을 구하고 이동 시간이 모자란 구간을 알려 줘요. 「내일 일정 이동 괜찮아?」라고 물으면 써요. 첫 출발지를 비우면 설정해 둔 출발지나 「집」으로 등록한 곳에서 출발해요.${cfg.work ? ' 첫 일정이 근무 시간에 시작하면 「회사」에서 출발하는 것으로 계산하니, 그날 쉬거나 재택이면 origin을 넣어요.' : ''} 주소를 모르는 일정은 unplaced로 따로 알려 주니, 주소를 알면 places에 넣어 다시 불러요. 시간은 지금 교통 상황 기준이에요.`,
     inputSchema: {
       date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('YYYY-MM-DD (기본값 오늘)'),
-      origin: pointSchema.optional().describe('첫 출발지 (비우면 설정해 둔 출발지)'),
+      origin: pointSchema.optional().describe('첫 출발지 (비우면 위에 적은 기본 출발지)'),
       bufferMin: z.number().int().min(0).max(180).optional().describe('구간마다 둘 여유 시간(분, 기본값 10)'),
       returnTo: pointSchema.optional().describe('마지막 일정 뒤에 돌아갈 곳. 넣으면 도착 시각도 알려 줘요'),
       places: z.array(z.object({ eventId: z.string(), destination: pointSchema })).max(30).optional().describe('일정에 주소가 없을 때 쓸 장소'),
@@ -39,8 +40,7 @@ export function registerDayTool(server: McpServer, cal: CalendarService, map: Ma
     const events = lists.flatMap((l) => l.events).sort((x, y) => Date.parse(x.start) - Date.parse(y.start));
     const timed = events.filter((e) => !e.allDay && e.start.slice(0, 10) === date && e.status !== 'CANCELLED');
     const allDay = events.filter((e) => e.allDay).map((e) => ({ title: e.title, location: e.location }));
-    const originInput = a.origin ?? home;
-    if (!originInput) throw new ToolError('BAD_INPUT', '출발지가 없어요. origin을 넣거나 설정에서 출발지를 정해 주세요.');
+    if (a.origin === undefined && !cfg.work && !homeInput(map, cfg)) throw needOrigin();
 
     const given = new Map((a.places ?? []).map((p) => [p.eventId, p.destination]));
     const unplaced: Record<string, unknown>[] = [];
@@ -52,7 +52,7 @@ export function registerDayTool(server: McpServer, cal: CalendarService, map: Ma
       if (input !== undefined) { stops.push({ e, at: await mustResolve(map, input, `「${e.title}」`) }); continue; }
       if (!e.location) { unplaced.push({ ...base, reason: '일정에 장소가 비어 있어요' }); continue; }
       if (ONLINE.test(e.location)) { unplaced.push({ ...base, reason: '온라인 일정으로 보여 이동에서 뺐어요', online: true }); continue; }
-      if (!found.has(e.location)) found.set(e.location, await map.resolve(e.location));
+      if (!found.has(e.location)) found.set(e.location, await map.resolveEvent(e.location));
       const at = found.get(e.location);
       if (!at) { unplaced.push({ ...base, location: e.location, reason: '장소를 찾지 못했어요', search: searchLinks(e.location) }); continue; }
       stops.push({ e, at });
@@ -62,7 +62,10 @@ export function registerDayTool(server: McpServer, cal: CalendarService, map: Ma
       return ok({ status: 'NO_PLACES', date, message: timed.length ? '장소를 아는 일정이 없어 이동 시간을 계산하지 못했어요' : '시각이 정해진 일정이 없어요', unplaced, allDay });
     }
 
-    const first = await mustResolve(map, originInput, '출발지');
+    const start: Start = a.origin !== undefined
+      ? { at: await mustResolve(map, a.origin, '출발지') }
+      : await pickStart(map, cfg, tz, { to: stops[0].at, startMs: Date.parse(stops[0].e.start), bufferMin: buffer, option: a.option });
+    const first = start.at;
     const drive = async (from: Point, to: Point) => {
       if (same(from, to)) return { durationMin: 0, distanceKm: 0, tollFare: 0, slowRoads: [] };
       try {
@@ -76,10 +79,10 @@ export function registerDayTool(server: McpServer, cal: CalendarService, map: Ma
 
     const legs: Record<string, unknown>[] = [];
     const count: Record<Status, number> = { OK: 0, TIGHT: 0, SHORT: 0, OVERLAP: 0, NO_ROUTE: 0 };
-    let prev: { at: Point; title: string | null; endMs: number | null } = { at: first, title: null, endMs: null };
-    for (const { e, at } of stops) {
+    let prev: { at: Point; title: string | null; endMs: number | null } = { at: first, title: start.work ? WORK_PLACE : null, endMs: null };
+    for (const [i, { e, at }] of stops.entries()) {
       const startMs = Date.parse(e.start);
-      const d = await drive(prev.at, at);
+      const d = i === 0 && start.route ? start.route : await drive(prev.at, at);
       const gapMin = prev.endMs === null ? null : Math.floor((startMs - prev.endMs) / MIN);
       let status: Status;
       let message: string;
@@ -112,7 +115,7 @@ export function registerDayTool(server: McpServer, cal: CalendarService, map: Ma
         message,
         ...(status === 'OVERLAP' ? {} : { leaveBy }),
         gapMin,
-        ...(typeof d === 'string' ? {} : { drive: d }),
+        ...(typeof d === 'string' ? {} : { drive: { durationMin: d.durationMin, distanceKm: d.distanceKm, tollFare: d.tollFare, slowRoads: d.slowRoads } }),
       });
       // 겹친 일정은 더 늦게 끝나는 쪽에서 다음으로 움직인다
       const endMs = Date.parse(e.end);
@@ -137,6 +140,7 @@ export function registerDayTool(server: McpServer, cal: CalendarService, map: Ma
       date,
       message,
       origin: first,
+      ...(start.basis ? { originBasis: start.basis } : {}),
       legs,
       ...(back ? { return: back } : {}),
       unplaced,
