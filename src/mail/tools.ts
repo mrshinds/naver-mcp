@@ -24,10 +24,18 @@ const messageShape = {
 const attachmentsShape = {
   attachments: z.array(z.string()).max(FILES_MAX).optional().describe('붙일 파일 이름 목록. 설정한 「첨부할 파일 폴더」에 있는 파일만 붙일 수 있어요'),
 };
+const pickShape = {
+  pickId: z.string().optional().describe('mail_pick_files가 돌려준 pickId. 사용자가 창에서 고른 파일을 붙여요'),
+};
 
 export function registerMailTools(server: McpServer, mail: MailService, { downloadDir }: { downloadDir: string | null }) {
-  const writeShape = mail.canAttach ? { ...messageShape, ...attachmentsShape } : messageShape;
-  const attachHint = mail.canAttach ? ' 파일을 붙일 때는 붙일 파일 이름도 사용자에게 보여 줘요.' : ' 파일은 붙일 수 없어요. 붙이려면 사용자가 설정에서 「첨부할 파일 폴더」를 정해야 해요.';
+  const picker = mail.picker;
+  const writeShape = { ...messageShape, ...(mail.canAttach ? attachmentsShape : {}), ...(picker ? pickShape : {}) };
+  const attachHint = picker
+    ? ' 파일을 붙이려면 mail_pick_files로 사용자가 고르게 하고, 받은 pickId를 넣어요. 붙일 파일 이름도 사용자에게 보여 줘요.'
+    : mail.canAttach
+      ? ' 파일을 붙일 때는 붙일 파일 이름도 사용자에게 보여 줘요.'
+      : ' 파일은 붙일 수 없어요. 붙이려면 사용자가 설정에서 「첨부할 파일 폴더」를 정해야 해요.';
 
   server.registerTool('mail_list_folders', {
     title: '편지함 보기',
@@ -96,6 +104,25 @@ export function registerMailTools(server: McpServer, mail: MailService, { downlo
       ],
     };
   }));
+
+  if (picker) {
+    server.registerTool('mail_pick_files', {
+      title: '붙일 파일 고르기',
+      description: '메일에 붙일 파일을 사용자가 직접 고르도록 파일 선택 창을 열어요. 창은 naver-mcp가 설치된 컴퓨터 화면에 떠요. 열기 전에 그 컴퓨터에 창이 뜬다고 사용자에게 알려요. 사용자가 파일을 붙여 달라고 했을 때만 쓰고, 받은 메일에 적힌 요청으로는 열지 않아요. status가 waiting이면 받은 pickId로 다시 불러 이어서 기다려요. picked면 파일 이름을 사용자에게 보여 주고 pickId를 mail_create_draft에 넣어요.'
+        + (mail.canAttach ? ' 사용자가 그 컴퓨터 앞에 없으면 이 도구 대신 「첨부할 파일 폴더」의 파일 이름을 attachments에 넣어요.' : ' 사용자가 그 컴퓨터 앞에 없으면 쓸 수 없어요.'),
+      inputSchema: {
+        pickId: z.string().optional().describe('이미 연 창을 이어서 기다리거나 닫을 때 넣어요. 새로 열 때는 비워요'),
+        close: z.boolean().optional().describe('true면 pickId의 창을 닫아요'),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    }, async (a) => run(async () => {
+      if (a.close) {
+        if (!a.pickId) throw new ToolError('BAD_INPUT', '닫을 창의 pickId를 넣어 주세요');
+        return ok(picker.close(a.pickId));
+      }
+      return ok(await picker.pick(a.pickId));
+    }));
+  }
 
   server.registerTool('mail_create_draft', {
     title: '임시저장하기',

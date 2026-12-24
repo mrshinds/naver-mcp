@@ -109,6 +109,20 @@ const MUTANTS = [
     to: "s.trim().replace(/^<|>$/g, '').toLowerCase();",
     test: 'test/mail.test.mjs',
   },
+  {
+    name: '15. 모르는 pickId를 파일 경로로 받아 주는 사본',
+    file: 'src/mail/service.ts',
+    from: 'await this.picker!.files(m.pickId)',
+    to: '[{ real: m.pickId, size: 1 }]',
+    test: 'test/pick.test.mjs',
+  },
+  {
+    name: '16. 고르는 동안 답하지 않고 끝까지 기다리는 사본',
+    file: 'src/mail/pick.ts',
+    from: 'timer = setTimeout(r, this.ms.wait);',
+    to: 'timer = setTimeout(r, this.ms.wait * 1000); r;',
+    test: 'test/pick.test.mjs',
+  },
 ];
 
 let bad = 0;

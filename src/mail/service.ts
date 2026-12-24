@@ -8,7 +8,8 @@ import nodemailer from 'nodemailer';
 import { randomUUID } from 'node:crypto';
 import type { Config } from '../config.js';
 import { ToolError, clip } from '../util.js';
-import { loadFiles, tooLarge, MESSAGE_MAX } from './attach.js';
+import { findInFolder, readFiles, tooLarge, MESSAGE_MAX } from './attach.js';
+import { FilePicker } from './pick.js';
 
 type MailCfg = NonNullable<Config['mail']>;
 
@@ -55,7 +56,11 @@ export const ORGANIZE_MAX = 50;
 const idsOf = (s: string | string[] | undefined) => (Array.isArray(s) ? s : String(s || '').split(/\s+/)).map((x) => normId(x)).filter(Boolean);
 
 export class MailService {
-  constructor(private cfg: MailCfg) {}
+  readonly picker: FilePicker | null;
+
+  constructor(private cfg: MailCfg) {
+    this.picker = cfg.filePicker ? new FilePicker() : null;
+  }
 
   get allowSend() { return this.cfg.allowSend; }
   get allowOrganize() { return this.cfg.allowOrganize; }
@@ -445,7 +450,11 @@ export class MailService {
     const subject = m.subject ?? extra.subject;
     if (!subject) throw new ToolError('BAD_INPUT', '제목을 넣어 주세요');
     // Message-ID를 직접 정해 두면 보낸 뒤 돌려주는 값이 실제 메일과 같다 (2026-12-19 실측: 서버 응답 값은 달랐음)
-    const files = await loadFiles(this.cfg.attachDir, m.attachments ?? []);
+    if (m.pickId && !this.picker) throw new ToolError('DISABLED', '이 컴퓨터에서는 파일 선택 창을 쓸 수 없어요');
+    const files = await readFiles([
+      ...(m.pickId ? await this.picker!.files(m.pickId) : []),
+      ...await findInFolder(this.cfg.attachDir, m.attachments ?? []),
+    ]);
     const messageId = `<${randomUUID()}@${this.fromAddress.split('@')[1] || 'naver.com'}>`;
     const mail = new MailComposer({
       messageId,
@@ -538,4 +547,5 @@ export interface Message {
   text: string;
   replyTo?: { folder: string; uid: number };
   attachments?: string[];
+  pickId?: string;
 }

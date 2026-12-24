@@ -19,7 +19,7 @@ const FIELDS: { key: string; ask: string; secret?: boolean; group: string }[] = 
   { key: 'NAVER_MAPS_CLIENT_SECRET', ask: 'Maps Client Secret', secret: true, group: '지도' },
   { key: 'NAVER_MCP_HOME', ask: '출발지 주소 (「몇 시에 나가야 해?」라고 물을 때 써요)', group: '출발지' },
   { key: 'NAVER_MCP_PLACES', ask: '자주 가는 곳 (회사=도로명 주소; 학원=도로명 주소)', group: '출발지' },
-  { key: 'NAVER_MCP_ATTACH_DIR', ask: '첨부할 파일 폴더 (이 폴더의 파일만 메일에 붙일 수 있어요)', group: '파일 첨부' },
+  { key: 'NAVER_MCP_ATTACH_DIR', ask: '첨부할 파일 폴더 (비워 둬도 파일 선택 창에서 골라 붙일 수 있어요)', group: '파일 첨부' },
 ];
 
 class Prompt {

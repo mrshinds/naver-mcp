@@ -11,11 +11,12 @@ export const USER = 'tester';
 export const PASS = 'app-password-for-tests';
 export const KEYS = { keyId: 'maps-id', key: 'maps-secret', hubId: 'hub-id', hubKey: 'hub-secret' };
 
-export async function connect(env) {
+// nodeArgs: 운영체제를 흉내 낼 때 먼저 불러올 파일 (test/fakes/as-platform.mjs)
+export async function connect(env, { nodeArgs = [] } = {}) {
   const transport = new StdioClientTransport({
     command: process.execPath,
-    args: [path.join(ROOT, 'dist/index.js')],
-    env: { PATH: process.env.PATH, ...env },
+    args: [...nodeArgs, path.join(ROOT, 'dist/index.js')],
+    env: { PATH: process.env.PATH, ...(nodeArgs.length ? {} : { NAVER_MCP_FILE_PICKER: 'off' }), ...env },
     stderr: 'pipe',
   });
   let stderr = '';

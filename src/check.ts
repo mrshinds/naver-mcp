@@ -54,12 +54,15 @@ async function checkMail(cfg: Config): Promise<CheckItem[]> {
     }
   }
   const dir = cfg.mail.attachDir;
+  const pick = cfg.mail.filePicker;
   if (!dir) {
-    out.push({ feature: '파일 첨부', status: 'off', detail: '「첨부할 파일 폴더」를 정하면 메일에 파일을 붙일 수 있어요' });
+    out.push(pick
+      ? { feature: '파일 첨부', status: 'ok', detail: '파일 선택 창에서 고른 파일을 붙일 수 있어요' }
+      : { feature: '파일 첨부', status: 'off', detail: '「첨부할 파일 폴더」를 정하면 메일에 파일을 붙일 수 있어요' });
   } else {
     const there = await stat(dir).then((s) => s.isDirectory(), () => false);
     out.push(there
-      ? { feature: '파일 첨부', status: 'ok', detail: '정해 둔 폴더의 파일을 붙일 수 있어요' }
+      ? { feature: '파일 첨부', status: 'ok', detail: pick ? '파일 선택 창에서 고른 파일이나 정해 둔 폴더의 파일을 붙일 수 있어요' : '정해 둔 폴더의 파일을 붙일 수 있어요' }
       : { feature: '파일 첨부', status: 'warn', detail: '「첨부할 파일 폴더」를 찾지 못했어요', fix: '설정에서 폴더를 다시 골라 주세요.' });
   }
   out.push(cfg.mail.allowOrganize

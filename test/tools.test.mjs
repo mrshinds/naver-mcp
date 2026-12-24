@@ -74,6 +74,18 @@ test('메일 정리는 켜야만 나옴 · 옮기기는 확인이 필요한 도�
   try { assert.equal((await s2.call('mail_move', { uids: [1], to: 'x' })).isError, true); } finally { await s2.close(); }
 });
 
+test('파일 선택 창은 윈도우와 macOS에서만 나오고, 끌 수 있음', async () => {
+  const as = (platform, extra = {}) => connect({ ...NAVER, FAKE_PLATFORM: platform, ...extra }, { nodeArgs: ['--import', new URL('./fakes/as-platform.mjs', import.meta.url).href] });
+  for (const [platform, extra, want] of [['win32', {}, true], ['darwin', {}, true], ['linux', {}, false], ['win32', { NAVER_MCP_FILE_PICKER: 'off' }, false]]) {
+    const s = await as(platform, extra);
+    try {
+      const list = (await s.client.listTools()).tools;
+      assert.equal(list.some((t) => t.name === 'mail_pick_files'), want, platform);
+      assert.equal(!!list.find((t) => t.name === 'mail_create_draft').inputSchema.properties.pickId, want, platform);
+    } finally { await s.close(); }
+  }
+});
+
 test('읽기 도구는 readOnlyHint, 쓰기 도구는 아님', async () => {
   const s = await connect({ ...NAVER, ...MAPS, ...HUB });
   try {

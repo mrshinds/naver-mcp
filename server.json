@@ -7,13 +7,13 @@
     "url": "https://github.com/mrshinds/naver-mcp",
     "source": "github"
   },
-  "version": "0.5.0",
+  "version": "0.5.1",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "naver-mcp",
-      "version": "0.5.0",
+      "version": "0.5.1",
       "transport": {
         "type": "stdio"
       },
@@ -56,7 +56,13 @@
         },
         {
           "name": "NAVER_MCP_ATTACH_DIR",
-          "description": "Folder whose files may be attached to mail (attachments are off when empty)",
+          "description": "Folder whose files can be attached by name (without it, attach files with the file dialog on Windows or macOS)",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "NAVER_MCP_FILE_PICKER",
+          "description": "Set off to disable the file dialog used for attachments",
           "isRequired": false,
           "isSecret": false
         },
@@ -85,8 +91,8 @@
     },
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/mrshinds/naver-mcp/releases/download/v0.5.0/naver-mcp-0.5.0.mcpb",
-      "version": "0.5.0",
+      "identifier": "https://github.com/mrshinds/naver-mcp/releases/download/v0.5.1/naver-mcp-0.5.1.mcpb",
+      "version": "0.5.1",
       "fileSha256": "cfc2eb0593380f9c4fac8dc7018c1279206aa3171cd0d7207bb56c80bc49ef9e",
       "transport": {
         "type": "stdio"

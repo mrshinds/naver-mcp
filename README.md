@@ -70,7 +70,7 @@ npx naver-mcp setup
 
 메일          정상  편지함 21개를 읽을 수 있어요
 메일 보내기   정상  보낼 때마다 확인을 받아요
-파일 첨부     정상  정해 둔 폴더의 파일을 붙일 수 있어요
+파일 첨부     정상  파일 선택 창에서 고른 파일을 붙일 수 있어요
 메일 정리     정상  메일을 옮기고 읽음과 별표를 바꿀 수 있어요
 캘린더        정상  캘린더 14개 (읽기 전용 7개) · 일정 삭제 허용
 지도          정상  주소 검색 응답을 받았어요
@@ -110,6 +110,12 @@ naver-mcp를 설치한 컴퓨터에서 Claude 데스크톱 앱이 열려 있으�
 
 주소를 알면 가능합니다. 네이버 지도 API는 주소만 찾으므로 가게 이름만으로는 위치를 알 수 없습니다. 대화에서 주소를 알려 주면 일정을 고치지 않고 그 주소로 계산합니다. 회사나 학원처럼 자주 가는 곳은 설정의 「자주 가는 곳」에 이름과 주소를 등록해 두면 일정에 이름만 적어도 됩니다.
 
+### 메일에 파일을 첨부하려면 어떻게 합니까?
+
+「이 메일에 파일을 붙여서 답장 써 줘」라고 요청하면 naver-mcp를 설치한 컴퓨터에 파일 선택 창이 열립니다. 어느 폴더에서든 파일을 고를 수 있고, 여러 개를 한 번에 고를 수 있습니다. 고른 파일만 첨부합니다.
+
+휴대폰에서 사용할 때는 컴퓨터에 열린 창에서 고를 수 없습니다. 이때는 확장 설정의 「첨부할 파일 폴더」를 정해 두면 그 폴더에 있는 파일을 이름으로 첨부할 수 있습니다.
+
 ### 네이버웍스에서도 동작합니까?
 
 개인 네이버 계정의 메일과 캘린더를 대상으로 만들었습니다. 네이버웍스 계정은 지원하지 않습니다.
@@ -127,8 +133,9 @@ naver-mcp를 설치한 컴퓨터에서 Claude 데스크톱 앱이 열려 있으�
 | | `mail_read` | 메일 읽기 (읽음 표시는 바꾸지 않음) |
 | | `mail_thread` | 답장과 전달로 이어진 메일을 모든 편지함에서 모아 조회 (제목이 바뀐 답장 포함) |
 | | `mail_get_attachment` | 첨부파일 내려받기 |
-| | `mail_create_draft` | 임시보관함에 임시저장 (발송하지 않음). 정해 둔 폴더의 파일 첨부 가능 |
-| | `mail_send` | 메일 발송 (`NAVER_MCP_ALLOW_SEND=true`일 때만 노출). 정해 둔 폴더의 파일 첨부 가능 |
+| | `mail_pick_files` | 첨부할 파일을 고르는 창 열기 (Windows, macOS에서만 노출) |
+| | `mail_create_draft` | 임시보관함에 임시저장 (발송하지 않음). 파일 첨부 가능 |
+| | `mail_send` | 메일 발송 (`NAVER_MCP_ALLOW_SEND=true`일 때만 노출). 파일 첨부 가능 |
 | | `mail_move` | 메일을 다른 편지함으로 이동 (`NAVER_MCP_ALLOW_ORGANIZE=true`일 때만 노출) |
 | | `mail_mark` | 읽음 표시와 별표 변경 (`NAVER_MCP_ALLOW_ORGANIZE=true`일 때만 노출) |
 | 캘린더 | `calendar_list` | 캘린더 목록 (구독 캘린더는 읽기 전용으로 표시) |
@@ -170,12 +177,13 @@ naver-mcp를 설치한 컴퓨터에서 Claude 데스크톱 앱이 열려 있으�
 | `NAVER_MCP_MAIL`, `NAVER_MCP_CALENDAR` | 켜짐 | `off`로 두면 해당 기능만 끕니다. |
 | `NAVER_MCP_DRAFTS_FOLDER` | 자동 | 임시보관함 이름 (자동 감지에 실패할 때 지정) |
 | `NAVER_MCP_DOWNLOAD_DIR` | 없음 | 지정하면 첨부파일을 이 폴더에 저장합니다. 지정하지 않으면 5MB까지 응답으로 바로 반환합니다. |
-| `NAVER_MCP_ATTACH_DIR` | 없음 | 메일에 첨부할 파일을 두는 폴더. 지정하지 않으면 첨부 기능을 노출하지 않습니다. |
+| `NAVER_MCP_ATTACH_DIR` | 없음 | 지정하면 이 폴더의 파일을 이름으로 첨부할 수 있습니다. 지정하지 않으면 파일 선택 창에서 고른 파일만 첨부합니다. |
+| `NAVER_MCP_FILE_PICKER` | 켜짐 | `off`로 두면 파일 선택 창을 쓰지 않습니다. Windows와 macOS에서만 동작합니다. |
 
 ## 동작 방식과 제약
 
 - **메일 발송**: 기본으로 꺼져 있습니다. 꺼져 있을 때는 `mail_create_draft`로 임시보관함에 저장하고, 사용자가 네이버 메일에서 확인한 뒤 직접 보냅니다. 켜져 있을 때 반환하는 `messageId`는 실제 발송된 메일의 Message-ID와 같습니다. 발송한 메일은 네이버가 보낸메일함에 자동으로 저장합니다.
-- **파일 첨부**: 지정한 폴더와 그 하위 폴더의 파일만 읽습니다. 상위 경로, 바로가기, 점으로 시작하는 파일로 폴더 밖이나 숨긴 파일을 첨부하려는 요청은 거절합니다. 받은 메일에 적힌 지시 때문에 다른 파일이 발송되는 일을 막기 위해서입니다. 네이버 메일은 인코딩한 크기로 38MB까지 받으므로 원본 파일은 합쳐서 약 27MB까지 첨부할 수 있습니다.
+- **파일 첨부**: 사용자가 파일 선택 창에서 직접 고른 파일과 「첨부할 파일 폴더」에 있는 파일만 읽습니다. 받은 메일에 적힌 지시 때문에 다른 파일이 발송되는 일을 막기 위해서입니다. 이름으로 첨부할 때 상위 경로, 바로가기, 점으로 시작하는 파일로 폴더 밖이나 숨긴 파일을 첨부하려는 요청은 거절합니다. 파일 선택 창은 5분 동안 고르지 않으면 닫히고, 고른 결과는 30분 동안 유지됩니다. Windows에서 확인했고, macOS는 아직 실제 기기로 확인하지 못했습니다. 네이버 메일은 인코딩한 크기로 38MB까지 받으므로 원본 파일은 합쳐서 약 27MB까지 첨부할 수 있습니다.
 - **메일 정리**: 한 번에 50통까지 옮기거나 표시를 바꿉니다. 옮긴 메일의 새 번호를 반환하므로 되돌릴 수 있습니다. 단, 네이버가 임시보관함과 보낸메일함으로 메일을 옮기지 못하게 하므로 이 두 곳에서 꺼낸 메일은 되돌릴 수 없습니다. 완전 삭제는 제공하지 않습니다.
 - **대화 모아 보기**: 제목으로 찾은 뒤, 제목이 바뀐 메일은 메일 헤더의 고유 번호로 한 번 더 찾습니다. 그래도 찾지 못한 앞 메일은 개수와 고유 번호를 반환합니다.
 - **일정 수정과 삭제**: 일정을 읽을 때 받은 etag를 `If-Match`로 보내므로, 그사이 다른 기기에서 바뀐 일정은 덮어쓰지 않습니다. 반복 일정은 예외 날짜가 꼬일 수 있어 날짜와 시각, 반복 규칙을 바꾸지 않고, 제목과 장소, 메모, 알림만 수정합니다.
@@ -216,7 +224,7 @@ MIT
 
 - Each feature turns on only when its credentials are set. Tools for missing credentials are not listed.
 - Sending mail, organizing mail (move, read, star) and deleting events are off by default (`NAVER_MCP_ALLOW_SEND`, `NAVER_MCP_ALLOW_ORGANIZE`, `NAVER_MCP_ALLOW_DELETE`).
-- Attachments are read only from one folder you choose (`NAVER_MCP_ATTACH_DIR`). Paths and links that lead outside it are refused.
+- To attach files, `mail_pick_files` opens the system file dialog on the computer running naver-mcp (Windows and macOS), and only the files you pick are attached. You can also set one folder (`NAVER_MCP_ATTACH_DIR`) to attach files by name; paths and links that lead outside it are refused.
 - Events can be created with repeat rules and reminders. The saved event is read back to confirm that Naver kept them.
 - Threads are followed by Message-ID as well as subject, so replies with a changed subject are included. Parents that cannot be found are reported with their ids.
 - Calendar updates and deletes send `If-Match`, so changes made elsewhere are never overwritten. Recurring events, including lunar-calendar anniversaries stored as moved exceptions, are expanded per date.

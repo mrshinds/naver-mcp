@@ -1,5 +1,7 @@
 // 설정은 환경 변수로만 받는다. 인증 정보가 있는 기능만 켜진다.
 
+import { canPickFiles } from './mail/pick.js';
+
 export interface Config {
   timeZone: string;
   mail: null | {
@@ -11,6 +13,7 @@ export interface Config {
     draftsFolder: string | null;
     downloadDir: string | null;
     attachDir: string | null;
+    filePicker: boolean;
     allowOrganize: boolean;
   };
   calendar: null | {
@@ -87,6 +90,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
           draftsFolder: val(env.NAVER_MCP_DRAFTS_FOLDER),
           downloadDir: val(env.NAVER_MCP_DOWNLOAD_DIR),
           attachDir: val(env.NAVER_MCP_ATTACH_DIR),
+          // 화면이 없는 컴퓨터에서는 끌 수 있다
+          filePicker: canPickFiles() && !off(env.NAVER_MCP_FILE_PICKER),
           allowOrganize: on(env.NAVER_MCP_ALLOW_ORGANIZE),
         }
       : null,
