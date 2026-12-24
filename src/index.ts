@@ -29,7 +29,7 @@ export function createServer(cfg: Config) {
         '네이버 메일 · 캘린더 · 지도 도구예요. 시각은 따로 말이 없으면 ' + cfg.timeZone + ' 기준이에요.',
         cfg.mail && !cfg.mail.allowSend ? '메일은 보낼 수 없어요. 보낼 메일은 mail_create_draft로 임시보관함에 임시저장하고, 사용자에게 네이버 메일에서 보내 달라고 알려 주세요.' : '',
         cfg.mail?.allowSend ? 'mail_send는 받는 사람과 제목, 내용을 사용자에게 보여 주고 확인받은 뒤에만 써요.' : '',
-        cfg.mail?.allowOrganize ? 'mail_move로 여러 통을 옮기기 전에는 옮길 메일과 편지함을 사용자에게 보여 주고 확인을 받아요.' : '',
+        cfg.mail?.allowOrganize ? '메일을 옮기기 전에는 옮길 메일과 편지함을 사용자에게 보여 주고 확인을 받아요. 여러 통은 mail_move_preview로 미리 본 뒤 그 planId로 옮겨요.' : '',
         cfg.maps && cfg.places.length ? `자주 가는 곳으로 등록된 이름: ${cfg.places.map((p) => p.name).join(', ')}. 주소 대신 이 이름을 그대로 넣을 수 있어요.` : '',
         cfg.calendar ? '일정을 수정하거나 삭제하기 전에 calendar_get_event로 읽고 그 etag를 넘겨요.' : '',
         !enabled.length ? '켜진 기능이 없어요. naver_mcp_check로 무엇을 설정해야 하는지 사용자에게 알려 주세요.' : '',

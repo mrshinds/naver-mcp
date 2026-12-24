@@ -101,7 +101,7 @@ export async function runSetup(argv: string[]) {
     console.log('주의가 필요한 기능 (기본값은 꺼짐)');
     if (env.NAVER_ID && await p.yes('  메일을 바로 보낼 수 있게 할까요? 꺼 두면 임시보관함에 임시저장만 해요', false)) env.NAVER_MCP_ALLOW_SEND = 'true';
     if (env.NAVER_ID && await p.yes('  일정 삭제를 허용할까요?', false)) env.NAVER_MCP_ALLOW_DELETE = 'true';
-    if (env.NAVER_ID && await p.yes('  메일을 다른 편지함으로 옮기고 읽음과 별표를 바꿀 수 있게 할까요?', false)) env.NAVER_MCP_ALLOW_ORGANIZE = 'true';
+    if (env.NAVER_ID && await p.yes('  메일을 옮기고, 읽음과 별표를 바꾸고, 편지함을 만들거나 삭제할 수 있게 할까요?', false)) env.NAVER_MCP_ALLOW_ORGANIZE = 'true';
 
     console.log('\n연결을 점검하고 있어요.');
     // 시험용 주소 바꾸기(NAVER_MCP_*_HOST 등)는 지금 환경에서 그대로 이어받는다

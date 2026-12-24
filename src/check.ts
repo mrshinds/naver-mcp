@@ -66,8 +66,8 @@ async function checkMail(cfg: Config): Promise<CheckItem[]> {
       : { feature: '파일 첨부', status: 'warn', detail: '「첨부할 파일 폴더」를 찾지 못했어요', fix: '설정에서 폴더를 다시 골라 주세요.' });
   }
   out.push(cfg.mail.allowOrganize
-    ? { feature: '메일 정리', status: 'ok', detail: '메일을 옮기고 읽음과 별표를 바꿀 수 있어요' }
-    : { feature: '메일 정리', status: 'off', detail: '「메일 정리 허용」을 켜면 메일을 옮기거나 읽음으로 바꿀 수 있어요' });
+    ? { feature: '메일 정리', status: 'ok', detail: '메일을 옮기고 편지함을 만들거나 바꿀 수 있어요' }
+    : { feature: '메일 정리', status: 'off', detail: '「메일 정리 허용」을 켜면 메일을 옮기고 편지함을 만들 수 있어요' });
   return out;
 }
 

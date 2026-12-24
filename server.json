@@ -7,13 +7,13 @@
     "url": "https://github.com/mrshinds/naver-mcp",
     "source": "github"
   },
-  "version": "0.5.1",
+  "version": "0.6.0",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "naver-mcp",
-      "version": "0.5.1",
+      "version": "0.6.0",
       "transport": {
         "type": "stdio"
       },
@@ -68,7 +68,7 @@
         },
         {
           "name": "NAVER_MCP_ALLOW_ORGANIZE",
-          "description": "Set true to expose mail_move and mail_mark (off by default)",
+          "description": "Set true to expose the tools that move and mark mail and manage folders (off by default)",
           "isRequired": false,
           "isSecret": false,
           "default": "false"
@@ -91,8 +91,8 @@
     },
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/mrshinds/naver-mcp/releases/download/v0.5.1/naver-mcp-0.5.1.mcpb",
-      "version": "0.5.1",
+      "identifier": "https://github.com/mrshinds/naver-mcp/releases/download/v0.6.0/naver-mcp-0.6.0.mcpb",
+      "version": "0.6.0",
       "fileSha256": "cfc2eb0593380f9c4fac8dc7018c1279206aa3171cd0d7207bb56c80bc49ef9e",
       "transport": {
         "type": "stdio"

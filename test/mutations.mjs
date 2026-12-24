@@ -123,6 +123,27 @@ const MUTANTS = [
     to: 'timer = setTimeout(r, this.ms.wait * 1000); r;',
     test: 'test/pick.test.mjs',
   },
+  {
+    name: '17. 메일이 든 편지함도 삭제하는 사본',
+    file: 'src/mail/service.ts',
+    from: 'if (box.exists !== 0) throw',
+    to: 'if (box.exists < 0) throw',
+    test: 'test/tidy.test.mjs',
+  },
+  {
+    name: '18. 기본 편지함도 삭제하는 사본',
+    file: 'src/mail/tidy.ts',
+    from: '  !!f.specialUse || DEFAULT_NAMES.has(nameKey(f.path)) || DEFAULT_NAMES.has(nameKey(f.name));',
+    to: '  !f;',
+    test: 'test/tidy.test.mjs',
+  },
+  {
+    name: '19. 미리 보기 뒤에 온 메일까지 옮기는 사본',
+    file: 'src/mail/service.ts',
+    from: "const here = await c.search({ uid: chunk.join(',') }, { uid: true });",
+    to: "const here = await c.search({ all: true }, { uid: true }); if (Array.isArray(here)) for (const u of here) if (!chunk.includes(u)) chunk.push(u);",
+    test: 'test/tidy.test.mjs',
+  },
 ];
 
 let bad = 0;

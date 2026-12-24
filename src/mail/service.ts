@@ -10,6 +10,7 @@ import type { Config } from '../config.js';
 import { ToolError, clip } from '../util.js';
 import { findInFolder, readFiles, tooLarge, MESSAGE_MAX } from './attach.js';
 import { FilePicker } from './pick.js';
+import { MovePlans, countSenders, folderName, isDefaultFolder, nameKey, type Envelope } from './tidy.js';
 
 type MailCfg = NonNullable<Config['mail']>;
 
@@ -52,11 +53,24 @@ const normId = (s: string) => s.trim().replace(/^<|>$/g, '');
 const THREAD_BUDGET_MS = 25000;
 const THREAD_IDS_MAX = 20;
 export const ORGANIZE_MAX = 50;
+// 한 번에 많이 옮길 때: 서버에 나눠 보내는 크기와, 도구 호출이 끊기기 전에 멈추고 답하는 시간
+const MOVE_CHUNK = 100;
+const MOVE_BUDGET_MS = 40000;
+// 네이버 IMAP은 편지함마다 최근 1000통만 보여 준다
+const VISIBLE_MAX = 1000;
+const NO_FOLDER = '그런 편지함이 없어요. mail_list_folders로 편지함 이름을 확인해 주세요.';
+
+export interface Criteria { query?: string; from?: string; to?: string; subject?: string; since?: string; before?: string; unread?: boolean }
+
+const day = (t: number) => (t ? new Date(t).toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' }) : null);
+const boxSize = (c: ImapFlow) => (c.mailbox ? c.mailbox.exists : 0);
+const validity = (c: ImapFlow) => (c.mailbox ? String(c.mailbox.uidValidity) : '');
 
 const idsOf = (s: string | string[] | undefined) => (Array.isArray(s) ? s : String(s || '').split(/\s+/)).map((x) => normId(x)).filter(Boolean);
 
 export class MailService {
   readonly picker: FilePicker | null;
+  private plans = new MovePlans();
 
   constructor(private cfg: MailCfg) {
     this.picker = cfg.filePicker ? new FilePicker() : null;
@@ -144,28 +158,53 @@ export class MailService {
     return byName ? byName.path : null;
   }
 
-  async search(o: { folder: string; query?: string; from?: string; to?: string; subject?: string; since?: string; before?: string; unread?: boolean; limit: number }) {
+  // 지금 열린 편지함에서 조건에 맞는 메일 번호를 최신순으로 찾는다
+  private async match(c: ImapFlow, o: Criteria): Promise<number[]> {
+    const q: SearchObject = {};
+    if (o.from) q.from = o.from;
+    if (o.to) q.to = o.to;
+    if (o.subject) q.subject = o.subject;
+    if (o.since) q.since = o.since;
+    if (o.before) q.before = o.before;
+    if (o.unread) q.seen = false;
+    if (!Object.keys(q).length && !o.query) q.all = true;
+    // 네이버 IMAP은 OR 검색에 결과를 주지 않아(2026-12-18 실측) 제목 · 보낸 사람 · 내용을 따로 찾아 합친다
+    const found = new Set<number>();
+    const variants: SearchObject[] = o.query
+      ? [{ ...q, subject: o.query }, { ...q, from: o.query }, { ...q, body: o.query }]
+      : [q];
+    for (const v of variants) {
+      const r = await c.search(v, { uid: true });
+      (Array.isArray(r) ? r : []).forEach((u) => found.add(u));
+    }
+    return [...found].sort((a, b) => b - a);
+  }
+
+  private async envelopes(c: ImapFlow, uids: number[]): Promise<Envelope[]> {
+    const out: Envelope[] = [];
+    if (!uids.length) return out;
+    const want = new Set(uids);
+    for await (const m of c.fetch(uids.join(','), { uid: true, envelope: true, flags: true, size: true, internalDate: true }, { uid: true })) {
+      if (!want.has(m.uid)) continue;
+      const from = m.envelope?.from?.[0];
+      out.push({
+        uid: m.uid,
+        address: from?.address || '(보낸 사람 없음)',
+        name: from?.name || '',
+        subject: m.envelope?.subject || '',
+        date: new Date(m.envelope?.date || m.internalDate || 0).getTime(),
+        unread: !m.flags?.has('\\Seen'),
+        size: m.size || 0,
+      });
+    }
+    return out.sort((a, b) => b.uid - a.uid);
+  }
+
+  async search(o: Criteria & { folder: string; limit: number }) {
     return this.withClient(async (c) => {
       const lock = await c.getMailboxLock(o.folder, { readOnly: true }).catch(() => { throw new ToolError('NOT_FOUND', '그런 편지함이 없어요. mail_list_folders로 편지함 이름을 확인해 주세요.'); });
       try {
-        const q: SearchObject = {};
-        if (o.from) q.from = o.from;
-        if (o.to) q.to = o.to;
-        if (o.subject) q.subject = o.subject;
-        if (o.since) q.since = o.since;
-        if (o.before) q.before = o.before;
-        if (o.unread) q.seen = false;
-        if (!Object.keys(q).length && !o.query) q.all = true;
-        // 네이버 IMAP은 OR 검색에 결과를 주지 않아(2026-12-18 실측) 제목 · 보낸 사람 · 내용을 따로 찾아 합친다
-        const found = new Set<number>();
-        const variants: SearchObject[] = o.query
-          ? [{ ...q, subject: o.query }, { ...q, from: o.query }, { ...q, body: o.query }]
-          : [q];
-        for (const v of variants) {
-          const r = await c.search(v, { uid: true });
-          (Array.isArray(r) ? r : []).forEach((u) => found.add(u));
-        }
-        const uids = [...found].sort((a, b) => b - a);
+        const uids = await this.match(c, o);
         const pick = uids.slice(0, o.limit);
         const out: Record<string, unknown>[] = [];
         if (pick.length) {
@@ -183,6 +222,29 @@ export class MailService {
         }
         out.sort((a, b) => (b.uid as number) - (a.uid as number));
         return { folder: o.folder, total: uids.length, messages: out };
+      } finally {
+        lock.release();
+      }
+    });
+  }
+
+  // 보낸 곳별 메일 수. 메일 목록을 다 읽지 않고도 무엇이 많은지 알 수 있다
+  async senders(o: Criteria & { folder: string; byDomain: boolean; limit: number }) {
+    return this.withClient(async (c) => {
+      const lock = await c.getMailboxLock(o.folder, { readOnly: true }).catch(() => { throw new ToolError('NOT_FOUND', NO_FOLDER); });
+      try {
+        const mails = await this.envelopes(c, await this.match(c, o));
+        const groups = countSenders(mails, o.byDomain);
+        const rest = groups.slice(o.limit);
+        return {
+          folder: o.folder,
+          total: mails.length,
+          unread: mails.filter((m) => m.unread).length,
+          senderCount: groups.length,
+          senders: groups.slice(0, o.limit).map((g) => ({ sender: g.sender, count: g.count, unread: g.unread, sizeKB: Math.round(g.size / 1024), latest: day(g.latest) })),
+          ...(rest.length ? { others: { senders: rest.length, count: rest.reduce((n, g) => n + g.count, 0) } } : {}),
+          ...(boxSize(c) === VISIBLE_MAX ? { note: `네이버가 최근 ${VISIBLE_MAX}통만 보여 줘서 그보다 오래된 메일은 세지 못했어요.` } : {}),
+        };
       } finally {
         lock.release();
       }
@@ -372,16 +434,24 @@ export class MailService {
     return found;
   }
 
+  // 옮길 곳을 확인한다
+  private async route(c: ImapFlow, folder: string, to: string) {
+    const all = await c.list();
+    const dest = all.find((f) => f.path === to && !f.flags?.has('\\Noselect') && !f.flags?.has('\\NonExistent'));
+    if (!dest) throw new ToolError('NOT_FOUND', '옮길 편지함이 없어요. mail_list_folders로 편지함 이름을 확인하거나 mail_create_folder로 만들어 주세요.');
+    if (folder === to) throw new ToolError('BAD_INPUT', '지금 있는 편지함과 옮길 편지함이 같아요');
+    if (oneWay(dest)) throw new ToolError('UNSUPPORTED', '네이버는 임시보관함과 보낸메일함으로 메일을 옮기지 못하게 해요. 다른 편지함을 골라 주세요.');
+    return {
+      noWayBack: oneWay(all.find((f) => f.path === folder)),
+      trash: dest.specialUse === '\\Trash' || ['trash', 'deleted messages', '휴지통'].includes(dest.name.toLowerCase()),
+    };
+  }
+
   async move(folder: string, uidList: number[], to: string) {
     this.mustOrganize();
     const uids = [...new Set(uidList)];
     return this.withClient(async (c) => {
-      const all = await c.list();
-      const dest = all.find((f) => f.path === to && !f.flags?.has('\\Noselect') && !f.flags?.has('\\NonExistent'));
-      if (!dest) throw new ToolError('NOT_FOUND', '옮길 편지함이 없어요. mail_list_folders로 편지함 이름을 확인해 주세요.');
-      if (folder === to) throw new ToolError('BAD_INPUT', '지금 있는 편지함과 옮길 편지함이 같아요');
-      if (oneWay(dest)) throw new ToolError('UNSUPPORTED', '네이버는 임시보관함과 보낸메일함으로 메일을 옮기지 못하게 해요. 다른 편지함을 골라 주세요.');
-      const noWayBack = oneWay(all.find((f) => f.path === folder));
+      const { noWayBack, trash } = await this.route(c, folder, to);
       const lock = await c.getMailboxLock(folder).catch(() => { throw new ToolError('NOT_FOUND', '그런 편지함이 없어요. mail_list_folders로 편지함 이름을 확인해 주세요.'); });
       try {
         // MOVE가 없으면 라이브러리가 복사한 뒤 지우는 방식으로 바꾼다. 지우는 일이 끼면 되돌릴 수 없어 하지 않는다
@@ -390,7 +460,6 @@ export class MailService {
         if (!found.size) throw new ToolError('NOT_FOUND', '옮길 메일을 찾지 못했어요');
         const r = await c.messageMove([...found.keys()].join(','), to, { uid: true });
         if (!r) throw new ToolError('NAVER_IMAP', '메일을 옮기지 못했어요');
-        const trash = dest.specialUse === '\\Trash' || ['trash', 'deleted messages', '휴지통'].includes(dest.name.toLowerCase());
         const moved = [...found.values()].map((m) => ({ uid: m.uid, newUid: r.uidMap?.get(m.uid) ?? null, from: m.from, subject: m.subject }));
         const missing = uids.filter((u) => !found.has(u));
         return {
@@ -405,6 +474,168 @@ export class MailService {
       } finally {
         lock.release();
       }
+    });
+  }
+
+  // 조건에 맞는 메일을 찾아 옮길 목록을 정한다. 아직 옮기지 않는다
+  async planMove(o: Criteria & { folder: string; dest: string; excludeSubject?: string }) {
+    this.mustOrganize();
+    if (!o.query && !o.from && !o.to && !o.subject && !o.since && !o.before && !o.unread) {
+      throw new ToolError('BAD_INPUT', '조건을 하나는 넣어 주세요 (보낸 사람, 제목, 날짜 등)');
+    }
+    return this.withClient(async (c) => {
+      const { noWayBack, trash } = await this.route(c, o.folder, o.dest);
+      const lock = await c.getMailboxLock(o.folder, { readOnly: true }).catch(() => { throw new ToolError('NOT_FOUND', NO_FOLDER); });
+      try {
+        const found = await this.envelopes(c, await this.match(c, o));
+        const skip = o.excludeSubject?.normalize('NFC').toLowerCase();
+        const mails = skip ? found.filter((m) => !m.subject.normalize('NFC').toLowerCase().includes(skip)) : found;
+        const base = { folder: o.folder, to: o.dest, count: mails.length, ...(skip ? { excluded: found.length - mails.length } : {}) };
+        if (!mails.length) return { ...base, note: '조건에 맞는 메일이 없어요.' };
+        const groups = countSenders(mails, false);
+        const times = mails.map((m) => m.date);
+        const plan = this.plans.add({ folder: o.folder, to: o.dest, uids: mails.map((m) => m.uid), uidValidity: validity(c) });
+        const show = (m: Envelope) => ({ date: day(m.date), from: m.name || m.address, subject: m.subject });
+        return {
+          planId: plan.id,
+          ...base,
+          unread: mails.filter((m) => m.unread).length,
+          period: { from: day(Math.min(...times)), to: day(Math.max(...times)) },
+          senders: groups.slice(0, 10).map((g) => ({ sender: g.sender, count: g.count })),
+          ...(groups.length > 10 ? { otherSenders: groups.length - 10 } : {}),
+          examples: [...mails.slice(0, 3), ...mails.slice(3).slice(-2)].map(show),
+          reversible: !noWayBack,
+          note: ['아직 옮기지 않았어요. 사용자에게 통 수와 보낸 곳, 예시를 보여 주고 확인받은 뒤 이 planId로 mail_move를 불러요.',
+            noWayBack ? '네이버가 막고 있어 옮긴 뒤에는 원래 편지함으로 되돌릴 수 없어요.' : '',
+            trash ? '휴지통의 메일은 시간이 지나면 네이버가 지울 수 있어요.' : '',
+            boxSize(c) === VISIBLE_MAX ? `네이버가 최근 ${VISIBLE_MAX}통만 보여 줘서 더 오래된 메일은 들어 있지 않아요.` : ''].filter(Boolean).join(' '),
+        };
+      } finally {
+        lock.release();
+      }
+    });
+  }
+
+  // 미리 보기에서 정한 목록만 옮긴다. 오래 걸리면 멈추고 남은 수를 알려 준다
+  async runPlan(planId: string, budgetMs = MOVE_BUDGET_MS) {
+    this.mustOrganize();
+    const plan = this.plans.get(planId);
+    return this.withClient(async (c) => {
+      const { noWayBack, trash } = await this.route(c, plan.folder, plan.to);
+      const lock = await c.getMailboxLock(plan.folder).catch(() => { throw new ToolError('NOT_FOUND', NO_FOLDER); });
+      try {
+        if (!c.capabilities.has('MOVE')) throw new ToolError('UNSUPPORTED', '메일 서버가 옮기기를 지원하지 않아요');
+        if (validity(c) !== plan.uidValidity) {
+          this.plans.drop(planId);
+          throw new ToolError('CONFLICT', '그사이 편지함이 바뀌어 메일 번호가 달라졌어요. mail_move_preview부터 다시 해 주세요.');
+        }
+        const full = boxSize(c) === VISIBLE_MAX;
+        const start = Date.now();
+        const back: number[] = [];
+        let backValidity = '';
+        let moved = 0;
+        let missing = 0;
+        let broken = false;
+        while (plan.uids.length && Date.now() - start < budgetMs) {
+          const chunk = plan.uids.slice(0, MOVE_CHUNK);
+          // 그사이 사용자가 옮기거나 지운 메일은 건너뛴다
+          const here = await c.search({ uid: chunk.join(',') }, { uid: true });
+          const still = new Set(Array.isArray(here) ? here : []);
+          const now = chunk.filter((u) => still.has(u));
+          if (now.length) {
+            const r = await c.messageMove(now.join(','), plan.to, { uid: true });
+            if (!r) { broken = true; break; }
+            moved += now.length;
+            for (const u of now) { const n = r.uidMap?.get(u); if (n) back.push(n); }
+            if (r.uidValidity) backValidity = String(r.uidValidity);
+          }
+          missing += chunk.length - now.length;
+          plan.uids.splice(0, chunk.length);
+        }
+        if (broken && !moved) throw new ToolError('NAVER_IMAP', '메일을 옮기지 못했어요');
+        const left = plan.uids.length;
+        if (!left) this.plans.drop(planId);
+        const undo = !noWayBack && back.length === moved && moved && backValidity
+          ? this.plans.add({ folder: plan.to, to: plan.folder, uids: back.sort((a, b) => b - a), uidValidity: backValidity }) : null;
+        return {
+          moved,
+          from: plan.folder,
+          to: plan.to,
+          ...(missing ? { notFound: missing } : {}),
+          ...(left ? { remaining: left, planId } : {}),
+          reversible: !noWayBack,
+          ...(undo ? { undoPlanId: undo.id } : {}),
+          note: [left ? (broken ? '옮기다가 네이버가 거절해 멈췄어요.' : '시간이 오래 걸려 잠시 멈췄어요. 같은 planId로 다시 부르면 이어서 옮겨요.') : '',
+            noWayBack ? '네이버가 막고 있어 원래 편지함으로는 되돌릴 수 없어요.' : undo ? '되돌리려면 1시간 이내에 undoPlanId를 planId에 넣고 mail_move를 불러요.' : '',
+            trash ? '휴지통의 메일은 시간이 지나면 네이버가 지울 수 있어요.' : '',
+            full && moved ? `네이버가 최근 ${VISIBLE_MAX}통만 보여 줘서, 옮긴 만큼 더 오래된 메일이 새로 보여요. 조건에 맞는 메일이 더 있는지 미리 보기로 확인할 수 있어요.` : ''].filter(Boolean).join(' '),
+        };
+      } finally {
+        lock.release();
+      }
+    });
+  }
+
+  // ── 편지함 ──
+
+  private async ownFolder(c: ImapFlow, folder: string, verb: string) {
+    const all = await c.list();
+    const f = all.find((x) => x.path === folder);
+    if (!f) throw new ToolError('NOT_FOUND', NO_FOLDER);
+    if (isDefaultFolder(f)) throw new ToolError('UNSUPPORTED', `네이버 메일의 기본 편지함은 ${verb} 수 없어요`);
+    return { all, f };
+  }
+
+  private taken(all: ListResponse[], name: string, except?: string) {
+    if (all.some((x) => x.path !== except && nameKey(x.path) === nameKey(name))) throw new ToolError('CONFLICT', '같은 이름의 편지함이 이미 있어요');
+  }
+
+  private refused(err: unknown, what: string): never {
+    throw new ToolError('NAVER_IMAP', `${what}${serverSaid(err as object, this.cfg.user, this.cfg.password)}`);
+  }
+
+  async createFolder(rawName: string) {
+    this.mustOrganize();
+    return this.withClient(async (c) => {
+      const all = await c.list();
+      const name = folderName(rawName, all[0]?.delimiter);
+      this.taken(all, name);
+      await c.mailboxCreate(name).catch((err) => this.refused(err, '편지함을 만들지 못했어요'));
+      const made = (await c.list()).find((x) => nameKey(x.path) === nameKey(name));
+      if (!made) throw new ToolError('NAVER_IMAP', '편지함을 만들었지만 목록에서 찾지 못했어요. 네이버 메일에서 확인해 주세요.');
+      return { created: true, path: made.path };
+    });
+  }
+
+  async renameFolder(folder: string, rawName: string) {
+    this.mustOrganize();
+    return this.withClient(async (c) => {
+      const { all, f } = await this.ownFolder(c, folder, '이름을 바꿀');
+      const name = folderName(rawName, f.delimiter);
+      if (all.some((x) => f.delimiter && x.path.startsWith(folder + f.delimiter))) throw new ToolError('UNSUPPORTED', '하위 편지함이 있는 편지함은 네이버 메일에서 바꿔 주세요');
+      // 하위 편지함이면 있던 자리를 지킨다
+      const next = f.parentPath ? `${f.parentPath}${f.delimiter}${name}` : name;
+      if (next === folder) throw new ToolError('BAD_INPUT', '지금 이름과 같아요');
+      this.taken(all, next, folder);
+      await c.mailboxRename(folder, next).catch((err) => this.refused(err, '편지함 이름을 바꾸지 못했어요'));
+      const after = await c.list({ statusQuery: { messages: true } });
+      const now = after.find((x) => x.path === next);
+      if (!now || after.some((x) => x.path === folder)) throw new ToolError('NAVER_IMAP', '이름을 바꿨는지 확인하지 못했어요. 네이버 메일에서 확인해 주세요.');
+      return { renamed: true, from: folder, path: now.path, messages: now.status?.messages ?? null };
+    });
+  }
+
+  // 편지함을 삭제하면 들어 있는 메일도 영영 사라진다. 그래서 비어 있을 때만 삭제한다
+  async deleteFolder(folder: string) {
+    this.mustOrganize();
+    return this.withClient(async (c) => {
+      const { all, f } = await this.ownFolder(c, folder, '삭제할');
+      if (all.some((x) => f.delimiter && x.path.startsWith(folder + f.delimiter))) throw new ToolError('NOT_EMPTY', '하위 편지함이 있어 삭제하지 않았어요. 하위 편지함부터 정리해 주세요.');
+      const box = await c.mailboxOpen(folder, { readOnly: true }).catch(() => { throw new ToolError('NOT_FOUND', NO_FOLDER); });
+      if (box.exists !== 0) throw new ToolError('NOT_EMPTY', `메일이 ${box.exists}통 있어 삭제하지 않았어요. 편지함을 삭제하면 메일도 사라지니, 먼저 다른 편지함이나 휴지통으로 옮겨 주세요.`);
+      await c.mailboxDelete(folder).catch((err) => this.refused(err, '편지함을 삭제하지 못했어요'));
+      if ((await c.list()).some((x) => x.path === folder)) throw new ToolError('NAVER_IMAP', '편지함이 아직 남아 있어요. 네이버 메일에서 확인해 주세요.');
+      return { deleted: true, folder };
     });
   }
 

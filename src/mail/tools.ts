@@ -66,6 +66,20 @@ export function registerMailTools(server: McpServer, mail: MailService, { downlo
     annotations: { readOnlyHint: true, openWorldHint: true },
   }, async (a) => run(async () => ok(await mail.search({ folder: a.folder ?? 'INBOX', query: a.query, from: a.from, to: a.to, subject: a.subject, since: a.since, before: a.before, unread: a.unread, limit: a.limit ?? 20 }))));
 
+  server.registerTool('mail_count_senders', {
+    title: '보낸 곳별로 세기',
+    description: '편지함의 메일을 보낸 곳별로 세어 많은 순서로 알려 줘요. 메일함을 정리하기 전에 무엇이 많은지 볼 때 mail_search로 목록을 읽는 대신 써요. 날짜는 YYYY-MM-DD 꼴로 써요.',
+    inputSchema: {
+      folder,
+      since: z.string().optional().describe('이 날짜부터'),
+      before: z.string().optional().describe('이 날짜 전까지'),
+      unread: z.boolean().optional().describe('안 읽은 메일만'),
+      byDomain: z.boolean().optional().describe('true면 주소 대신 @ 뒤의 도메인으로 묶어요 (기본값 false)'),
+      limit: z.number().int().min(1).max(100).optional().describe('보여 줄 보낸 곳 수 (기본값 30)'),
+    },
+    annotations: { readOnlyHint: true, openWorldHint: true },
+  }, async (a) => run(async () => ok(await mail.senders({ folder: a.folder ?? 'INBOX', since: a.since, before: a.before, unread: a.unread, byDomain: a.byDomain ?? false, limit: a.limit ?? 30 }))));
+
   server.registerTool('mail_read', {
     title: '메일 읽기',
     description: '메일 한 통의 보낸 사람, 받는 사람, 내용, 첨부파일 목록을 알려 줘요. 읽어도 「읽음」 표시는 바뀌지 않아요.',
@@ -142,12 +156,62 @@ export function registerMailTools(server: McpServer, mail: MailService, { downlo
 
   if (mail.allowOrganize) {
     const uids = z.array(z.number().int().positive()).min(1).max(ORGANIZE_MAX).describe(`mail_search가 돌려준 uid 목록 (한 번에 ${ORGANIZE_MAX}통까지)`);
+    server.registerTool('mail_move_preview', {
+      title: '옮길 메일 미리 보기',
+      description: '조건에 맞는 메일을 찾아 몇 통인지, 누가 보냈는지, 예시와 함께 알려 줘요. 메일을 옮기지는 않아요. 여러 통을 옮길 때 먼저 써요. 결과를 사용자에게 보여 주고 확인받은 뒤, 받은 planId로 mail_move를 불러요.',
+      inputSchema: {
+        folder,
+        to: z.string().describe('옮길 편지함 경로. mail_list_folders의 path'),
+        from: z.string().optional().describe('보낸 사람 이름이나 주소에 들어 있는 말'),
+        subject: z.string().optional().describe('제목에 들어 있는 말'),
+        excludeSubject: z.string().optional().describe('제목에 이 말이 있으면 빼요'),
+        query: z.string().optional().describe('제목, 보낸 사람, 내용 어디에든 들어 있는 말'),
+        since: z.string().optional().describe('이 날짜부터 (YYYY-MM-DD)'),
+        before: z.string().optional().describe('이 날짜 전까지 (YYYY-MM-DD)'),
+        unread: z.boolean().optional().describe('안 읽은 메일만'),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    }, async (a) => run(async () => ok(await mail.planMove({ folder: a.folder ?? 'INBOX', dest: a.to, from: a.from, subject: a.subject, excludeSubject: a.excludeSubject, query: a.query, since: a.since, before: a.before, unread: a.unread }))));
+
     server.registerTool('mail_move', {
       title: '메일 옮기기',
-      description: '메일을 다른 편지함으로 옮겨요. 옮긴 뒤의 uid도 알려 줘서 되돌릴 수 있어요. 다만 임시보관함과 보낸메일함에서 옮긴 메일은 네이버가 막고 있어 되돌릴 수 없으니, 옮기기 전에 사용자에게 알려요. 휴지통으로도 옮길 수 있지만 완전히 삭제하지는 않아요. 옮기기 전에 어떤 메일을 어디로 옮길지 사용자에게 보여 주고 확인을 받아야 해요.',
-      inputSchema: { folder, uids, to: z.string().describe('옮길 편지함 경로. mail_list_folders의 path') },
+      description: '메일을 다른 편지함으로 옮겨요. 옮긴 뒤의 uid도 알려 줘서 되돌릴 수 있어요. 다만 임시보관함과 보낸메일함에서 옮긴 메일은 네이버가 막고 있어 되돌릴 수 없으니, 옮기기 전에 사용자에게 알려요. 휴지통으로도 옮길 수 있지만 완전히 삭제하지는 않아요. 옮기기 전에 어떤 메일을 어디로 옮길지 사용자에게 보여 주고 확인을 받아야 해요. 여러 통이면 mail_move_preview로 받은 planId만 넣고, 몇 통이면 uids와 to를 넣어요.',
+      inputSchema: {
+        planId: z.string().optional().describe('mail_move_preview가 돌려준 planId나 되돌릴 때 쓰는 undoPlanId. 이 값을 넣으면 나머지는 비워요'),
+        folder,
+        uids: uids.optional(),
+        to: z.string().optional().describe('옮길 편지함 경로. mail_list_folders의 path'),
+      },
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
-    }, async (a) => run(async () => ok(await mail.move(a.folder ?? 'INBOX', a.uids, a.to))));
+    }, async (a) => run(async () => {
+      if (a.planId) {
+        if (a.uids || a.to || a.folder) throw new ToolError('BAD_INPUT', 'planId를 넣을 때는 folder, uids, to를 비워 주세요');
+        return ok(await mail.runPlan(a.planId));
+      }
+      if (!a.uids || !a.to) throw new ToolError('BAD_INPUT', 'planId를 넣거나, uids와 to를 함께 넣어 주세요');
+      return ok(await mail.move(a.folder ?? 'INBOX', a.uids, a.to));
+    }));
+
+    server.registerTool('mail_create_folder', {
+      title: '편지함 만들기',
+      description: '네이버 메일에 새 편지함을 만들어요.',
+      inputSchema: { name: z.string().describe('새 편지함 이름') },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    }, async (a) => run(async () => ok(await mail.createFolder(a.name))));
+
+    server.registerTool('mail_rename_folder', {
+      title: '편지함 이름 바꾸기',
+      description: '편지함 이름을 바꿔요. 들어 있는 메일은 그대로 있어요. 받은메일함 같은 기본 편지함은 바꿀 수 없어요.',
+      inputSchema: { folder: z.string().describe('이름을 바꿀 편지함 경로. mail_list_folders의 path'), name: z.string().describe('새 이름') },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    }, async (a) => run(async () => ok(await mail.renameFolder(a.folder, a.name))));
+
+    server.registerTool('mail_delete_folder', {
+      title: '빈 편지함 삭제하기',
+      description: '비어 있는 편지함을 삭제해요. 메일이 한 통이라도 있으면 삭제하지 않아요. 받은메일함 같은 기본 편지함은 삭제할 수 없어요. 삭제하기 전에 사용자에게 확인을 받아야 해요.',
+      inputSchema: { folder: z.string().describe('삭제할 편지함 경로. mail_list_folders의 path') },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+    }, async (a) => run(async () => ok(await mail.deleteFolder(a.folder))));
 
     server.registerTool('mail_mark', {
       title: '읽음과 별표 바꾸기',

@@ -58,10 +58,10 @@ function addrList(v) {
   if (!v) return 'NIL';
   const list = addressparser(v, { flatten: true });
   if (!list.length) return 'NIL';
-  return list.map((a) => {
+  return ['(', ...list.map((a) => {
     const [mb, host] = (a.address || '').split('@');
     return ['(', q(a.name || null), ' NIL ', q(mb || null), ' ', q(host || null), ')'];
-  });
+  }), ')'];
 }
 
 function envelope(h) {
@@ -122,7 +122,8 @@ function inSet(set, n, max) {
   });
 }
 
-export async function startImap({ user, password, mailboxes, move = true }) {
+// denyFolders: 편지함 만들기 · 바꾸기 · 삭제를 서버가 거절하는 경우
+export async function startImap({ user, password, mailboxes, move = true, denyFolders = false }) {
   // mailboxes: [{ name, specialUse, messages: [{ raw: Buffer, flags: [], date }] }]
   const boxes = [];
   for (const mb of mailboxes) {
@@ -234,6 +235,29 @@ export async function startImap({ user, password, mailboxes, move = true }) {
             return done(`OK [${readOnly ? 'READ-ONLY' : 'READ-WRITE'}] ${cmd} completed`);
           }
           case 'CLOSE': case 'UNSELECT': selected = null; return done();
+          case 'SUBSCRIBE': case 'UNSUBSCRIBE': return done();
+          case 'CREATE': {
+            const name = utf7Decode(str(toks[0]));
+            if (denyFolders) return done('NO not permitted');
+            if (boxes.some((x) => x.name === name)) return done('NO [ALREADYEXISTS] exists');
+            boxes.push({ name, specialUse: null, uidNext: 1, messages: [] });
+            return done();
+          }
+          case 'RENAME': {
+            const b = boxes.find((x) => x.name === utf7Decode(str(toks[0])));
+            if (denyFolders) return done('NO not permitted');
+            if (!b) return done('NO [NONEXISTENT] no such mailbox');
+            b.name = utf7Decode(str(toks[1]));
+            return done();
+          }
+          // 진짜 서버처럼 메일이 들어 있어도 통째로 지운다
+          case 'DELETE': {
+            const i = boxes.findIndex((x) => x.name === utf7Decode(str(toks[0])));
+            if (denyFolders) return done('NO not permitted');
+            if (i < 0) return done('NO [NONEXISTENT] no such mailbox');
+            boxes.splice(i, 1);
+            return done();
+          }
           case 'SEARCH': {
             if (!selected) return done('BAD no mailbox');
             const hits = selected.messages.map((m, i) => ({ m, seq: i + 1 })).filter(({ m }) => matchCriteria(toks, m, selected)).map(({ m, seq }) => (uidMode ? m.uid : seq));

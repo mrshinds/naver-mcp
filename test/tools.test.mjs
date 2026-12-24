@@ -8,7 +8,7 @@ const MAPS = { NAVER_MAPS_CLIENT_ID: 'a', NAVER_MAPS_CLIENT_SECRET: 'b' };
 // 0.4.0에서 뺀 장소 검색 열쇠. 남아 있어도 아무 도구도 켜지 않는다
 const HUB = { NAVER_API_HUB_CLIENT_ID: 'c', NAVER_API_HUB_CLIENT_SECRET: 'd' };
 
-const MAIL = ['mail_create_draft', 'mail_get_attachment', 'mail_list_folders', 'mail_read', 'mail_search', 'mail_thread'];
+const MAIL = ['mail_count_senders', 'mail_create_draft', 'mail_get_attachment', 'mail_list_folders', 'mail_read', 'mail_search', 'mail_thread'];
 const CAL = ['calendar_create_event', 'calendar_events', 'calendar_get_event', 'calendar_list', 'calendar_update_event'];
 
 async function toolsWith(env) {
@@ -63,12 +63,15 @@ test('보내기 · 지우기는 켜야만 나옴', async () => {
 
 test('메일 정리는 켜야만 나옴 · 옮기기는 확인이 필요한 도구로 표시', async () => {
   const off = await toolsWith(NAVER);
-  assert.ok(!off.includes('mail_move') && !off.includes('mail_mark'));
+  const tidy = ['mail_move', 'mail_mark', 'mail_move_preview', 'mail_create_folder', 'mail_rename_folder', 'mail_delete_folder'];
+  assert.deepEqual(off.filter((n) => tidy.includes(n)), []);
   const s = await connect({ ...NAVER, NAVER_MCP_ALLOW_ORGANIZE: 'true' });
   try {
     const list = (await s.client.listTools()).tools;
     assert.equal(list.find((t) => t.name === 'mail_move').annotations.destructiveHint, true);
     assert.equal(list.find((t) => t.name === 'mail_mark').annotations.readOnlyHint, false);
+    assert.equal(list.find((t) => t.name === 'mail_delete_folder').annotations.destructiveHint, true);
+    assert.deepEqual(list.map((t) => t.name).filter((n) => tidy.includes(n)).sort(), [...tidy].sort());
   } finally { await s.close(); }
   const s2 = await connect(NAVER);
   try { assert.equal((await s2.call('mail_move', { uids: [1], to: 'x' })).isError, true); } finally { await s2.close(); }

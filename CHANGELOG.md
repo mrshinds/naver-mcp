@@ -1,5 +1,20 @@
 # 변경 내역
 
+## 0.6.0 (2026-12-24)
+
+메일함을 정리하는 기능을 추가했습니다. 보낸 곳별로 메일을 세고, 미리 본 메일을 한꺼번에 옮기고, 편지함을 만들거나 바꿀 수 있습니다.
+
+### 추가
+
+- 편지함의 메일을 보낸 곳별로 집계하는 `mail_count_senders`를 추가했습니다. 주소 대신 도메인으로 묶을 수도 있습니다.
+- 조건에 맞는 메일을 옮기기 전에 확인하는 `mail_move_preview`를 추가했습니다. 통 수와 기간, 보낸 곳, 예시를 반환하고 메일은 옮기지 않습니다.
+- 편지함을 만드는 `mail_create_folder`, 이름을 바꾸는 `mail_rename_folder`, 비어 있는 편지함을 삭제하는 `mail_delete_folder`를 추가했습니다. 네이버 기본 편지함은 바꾸거나 삭제할 수 없습니다.
+- 메일을 옮기는 도구와 편지함 도구는 「메일 정리 허용」(`NAVER_MCP_ALLOW_ORGANIZE`)을 켠 경우에만 나타납니다.
+
+### 변경
+
+- `mail_move`가 미리 보기에서 받은 `planId`로 50통이 넘는 메일도 옮깁니다. 미리 본 메일만 옮기고, 1시간 이내에는 `undoPlanId`로 한 번에 되돌릴 수 있습니다.
+
 ## 0.5.1 (2026-12-24)
 
 메일에 첨부할 파일을 파일 선택 창에서 직접 고를 수 있습니다.
@@ -93,6 +108,8 @@
 - 설치 파일(.mcpb): 아이디와 비밀번호를 필수 항목으로 지정해 설치 시 설정 화면이 열리도록 했습니다.
 
 ## English
+
+0.6.0 adds mailbox tidying: `mail_count_senders`, bulk moves with a preview and one-step undo (`mail_move_preview`, `mail_move`), and folder create, rename and delete (empty folders only).
 
 0.4.1 rounds driving time up so the minutes shown always match the departure time, and `mail_thread` now reports how many earlier messages it could not find (`missingEarlier`).
 

@@ -71,7 +71,7 @@ npx naver-mcp setup
 메일          정상  편지함 21개를 읽을 수 있어요
 메일 보내기   정상  보낼 때마다 확인을 받아요
 파일 첨부     정상  파일 선택 창에서 고른 파일을 붙일 수 있어요
-메일 정리     정상  메일을 옮기고 읽음과 별표를 바꿀 수 있어요
+메일 정리     정상  메일을 옮기고 편지함을 만들거나 바꿀 수 있어요
 캘린더        정상  캘린더 14개 (읽기 전용 7개) · 일정 삭제 허용
 지도          정상  주소 검색 응답을 받았어요
 출발 시각     정상  출발지가 설정돼 있어요
@@ -88,7 +88,8 @@ npx naver-mcp setup
 - 「그 메일에 적힌 미팅을 내 캘린더에 넣어 줘」
 - 「답장 써서 임시보관함에 넣어 줘. 견적서 파일도 붙여 줘」
 - 「매주 월요일 9시 회의를 3월 말까지 넣고 10분 전에 알려 줘」
-- 「소식지 메일은 소식지 편지함으로 옮겨 줘」
+- 「누가 메일을 가장 많이 보냈어?」
+- 「소식지 편지함을 만들고 소식지 메일을 모두 옮겨 줘」
 
 ## 자주 묻는 질문
 
@@ -130,13 +131,17 @@ naver-mcp를 설치한 컴퓨터에서 Claude 데스크톱 앱이 열려 있으�
 | --- | --- | --- |
 | 메일 | `mail_list_folders` | 편지함 목록과 편지함별 메일 수, 안 읽은 메일 수 |
 | | `mail_search` | 제목, 보낸 사람, 내용, 날짜, 읽음 여부로 메일 검색 |
+| | `mail_count_senders` | 편지함의 메일을 보낸 곳별로 집계 |
 | | `mail_read` | 메일 읽기 (읽음 표시는 바꾸지 않음) |
 | | `mail_thread` | 답장과 전달로 이어진 메일을 모든 편지함에서 모아 조회 (제목이 바뀐 답장 포함) |
 | | `mail_get_attachment` | 첨부파일 내려받기 |
 | | `mail_pick_files` | 첨부할 파일을 고르는 창 열기 (Windows, macOS에서만 노출) |
 | | `mail_create_draft` | 임시보관함에 임시저장 (발송하지 않음). 파일 첨부 가능 |
 | | `mail_send` | 메일 발송 (`NAVER_MCP_ALLOW_SEND=true`일 때만 노출). 파일 첨부 가능 |
-| | `mail_move` | 메일을 다른 편지함으로 이동 (`NAVER_MCP_ALLOW_ORGANIZE=true`일 때만 노출) |
+| | `mail_move_preview` | 조건에 맞는 메일의 수와 보낸 곳, 예시를 미리 보기 (옮기지 않음, `NAVER_MCP_ALLOW_ORGANIZE=true`일 때만 노출) |
+| | `mail_move` | 미리 본 메일이나 지정한 메일을 다른 편지함으로 이동 (`NAVER_MCP_ALLOW_ORGANIZE=true`일 때만 노출) |
+| | `mail_create_folder`, `mail_rename_folder` | 편지함 만들기와 이름 바꾸기 (`NAVER_MCP_ALLOW_ORGANIZE=true`일 때만 노출) |
+| | `mail_delete_folder` | 비어 있는 편지함 삭제 (`NAVER_MCP_ALLOW_ORGANIZE=true`일 때만 노출) |
 | | `mail_mark` | 읽음 표시와 별표 변경 (`NAVER_MCP_ALLOW_ORGANIZE=true`일 때만 노출) |
 | 캘린더 | `calendar_list` | 캘린더 목록 (구독 캘린더는 읽기 전용으로 표시) |
 | | `calendar_events` | 기간별 일정 조회. 반복 일정과 음력 기념일을 날짜별로 펼쳐서 반환 |
@@ -170,7 +175,7 @@ naver-mcp를 설치한 컴퓨터에서 Claude 데스크톱 앱이 열려 있으�
 | --- | --- | --- |
 | `NAVER_MCP_ALLOW_SEND` | `false` | `true`면 `mail_send`를 노출합니다. 클라이언트가 발송 전에 확인을 받도록 `destructiveHint`를 붙입니다. |
 | `NAVER_MCP_ALLOW_DELETE` | `false` | `true`면 `calendar_delete_event`를 노출합니다. |
-| `NAVER_MCP_ALLOW_ORGANIZE` | `false` | `true`면 `mail_move`와 `mail_mark`를 노출합니다. |
+| `NAVER_MCP_ALLOW_ORGANIZE` | `false` | `true`면 메일을 옮기고 표시를 바꾸는 도구와 편지함을 관리하는 도구를 노출합니다. |
 | `NAVER_MCP_HOME` | 없음 | `plan_departure`의 기본 출발지 (주소 또는 `위도,경도`) |
 | `NAVER_MCP_PLACES` | 없음 | 자주 가는 곳. `회사=도로명 주소; 학원=도로명 주소` 형식으로 적으며, 주소를 받는 모든 곳에서 이름을 쓸 수 있습니다. |
 | `NAVER_MCP_TIMEZONE` | `Asia/Seoul` | 시각을 해석하고 표시할 시간대 |
@@ -184,7 +189,8 @@ naver-mcp를 설치한 컴퓨터에서 Claude 데스크톱 앱이 열려 있으�
 
 - **메일 발송**: 기본으로 꺼져 있습니다. 꺼져 있을 때는 `mail_create_draft`로 임시보관함에 저장하고, 사용자가 네이버 메일에서 확인한 뒤 직접 보냅니다. 켜져 있을 때 반환하는 `messageId`는 실제 발송된 메일의 Message-ID와 같습니다. 발송한 메일은 네이버가 보낸메일함에 자동으로 저장합니다.
 - **파일 첨부**: 사용자가 파일 선택 창에서 직접 고른 파일과 「첨부할 파일 폴더」에 있는 파일만 읽습니다. 받은 메일에 적힌 지시 때문에 다른 파일이 발송되는 일을 막기 위해서입니다. 이름으로 첨부할 때 상위 경로, 바로가기, 점으로 시작하는 파일로 폴더 밖이나 숨긴 파일을 첨부하려는 요청은 거절합니다. 파일 선택 창은 5분 동안 고르지 않으면 닫히고, 고른 결과는 30분 동안 유지됩니다. Windows에서 확인했고, macOS는 아직 실제 기기로 확인하지 못했습니다. 네이버 메일은 인코딩한 크기로 38MB까지 받으므로 원본 파일은 합쳐서 약 27MB까지 첨부할 수 있습니다.
-- **메일 정리**: 한 번에 50통까지 옮기거나 표시를 바꿉니다. 옮긴 메일의 새 번호를 반환하므로 되돌릴 수 있습니다. 단, 네이버가 임시보관함과 보낸메일함으로 메일을 옮기지 못하게 하므로 이 두 곳에서 꺼낸 메일은 되돌릴 수 없습니다. 완전 삭제는 제공하지 않습니다.
+- **메일 정리**: 여러 통을 옮길 때는 `mail_move_preview`로 통 수와 보낸 곳, 예시를 먼저 확인합니다. 확인한 뒤 옮길 때는 미리 본 메일만 옮기며, 그사이 새로 온 메일은 옮기지 않습니다. 미리 보기와 되돌리기는 1시간 동안 유효하고, 프로그램을 다시 시작하면 사라집니다. 메일 번호로 직접 옮기거나 표시를 바꿀 때는 한 번에 50통까지 처리합니다. 단, 네이버가 임시보관함과 보낸메일함으로 메일을 옮기지 못하게 하므로 이 두 곳에서 꺼낸 메일은 되돌릴 수 없습니다. 메일 완전 삭제와 휴지통 비우기는 제공하지 않습니다.
+- **편지함 관리**: 편지함은 비어 있을 때만 삭제합니다. 메일이 한 통이라도 있거나 하위 편지함이 있으면 거절합니다. 받은메일함, 보낸메일함, 임시보관함, 스팸메일함, 휴지통, 내게쓴메일함은 이름을 바꾸거나 삭제할 수 없습니다.
 - **대화 모아 보기**: 제목으로 찾은 뒤, 제목이 바뀐 메일은 메일 헤더의 고유 번호로 한 번 더 찾습니다. 그래도 찾지 못한 앞 메일은 개수와 고유 번호를 반환합니다.
 - **일정 수정과 삭제**: 일정을 읽을 때 받은 etag를 `If-Match`로 보내므로, 그사이 다른 기기에서 바뀐 일정은 덮어쓰지 않습니다. 반복 일정은 예외 날짜가 꼬일 수 있어 날짜와 시각, 반복 규칙을 바꾸지 않고, 제목과 장소, 메모, 알림만 수정합니다.
 - **반복 일정**: 반복 규칙을 날짜별로 펼쳐서 반환합니다. 음력 기념일처럼 해마다 양력 날짜를 옮겨 둔 예외도 반영합니다. 반복이나 알림을 넣어 등록하면 저장된 일정을 다시 읽어 그대로 저장됐는지 확인합니다.
@@ -223,7 +229,8 @@ MIT
 **naver-mcp** is a local (stdio) MCP server for Naver Mail (IMAP/SMTP), Naver Calendar (CalDAV) and Naver Maps (NAVER Cloud Maps). A combined `plan_departure` tool turns a calendar event into a "leave by" time using live driving time.
 
 - Each feature turns on only when its credentials are set. Tools for missing credentials are not listed.
-- Sending mail, organizing mail (move, read, star) and deleting events are off by default (`NAVER_MCP_ALLOW_SEND`, `NAVER_MCP_ALLOW_ORGANIZE`, `NAVER_MCP_ALLOW_DELETE`).
+- Sending mail, organizing mail (move, read, star, folders) and deleting events are off by default (`NAVER_MCP_ALLOW_SEND`, `NAVER_MCP_ALLOW_ORGANIZE`, `NAVER_MCP_ALLOW_DELETE`).
+- `mail_count_senders` counts messages by sender. Bulk moves start with `mail_move_preview`, which only shows the count, senders and examples; `mail_move` then moves exactly those messages and can be undone for an hour. Folders can be created and renamed, and deleted only when empty. Permanent deletion is not offered.
 - To attach files, `mail_pick_files` opens the system file dialog on the computer running naver-mcp (Windows and macOS), and only the files you pick are attached. You can also set one folder (`NAVER_MCP_ATTACH_DIR`) to attach files by name; paths and links that lead outside it are refused.
 - Events can be created with repeat rules and reminders. The saved event is read back to confirm that Naver kept them.
 - Threads are followed by Message-ID as well as subject, so replies with a changed subject are included. Parents that cannot be found are reported with their ids.

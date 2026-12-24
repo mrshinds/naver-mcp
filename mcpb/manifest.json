@@ -114,7 +114,7 @@
     "allow_organize": {
       "type": "boolean",
       "title": "메일 정리 허용",
-      "description": "켜면 메일을 다른 편지함으로 옮기고 읽음과 별표를 바꿀 수 있어요. 완전히 삭제하지는 않아요.",
+      "description": "켜면 메일을 옮기고, 읽음과 별표를 바꾸고, 편지함을 만들거나 이름을 바꿀 수 있어요. 메일은 완전히 삭제하지 않고, 편지함은 비어 있을 때만 삭제해요.",
       "required": false,
       "default": false
     },
@@ -169,8 +169,28 @@
       "description": "메일 보내기 (허용했을 때만)"
     },
     {
+      "name": "mail_count_senders",
+      "description": "보낸 곳별로 메일 수 세기"
+    },
+    {
+      "name": "mail_move_preview",
+      "description": "옮길 메일 미리 보기 (허용했을 때만)"
+    },
+    {
       "name": "mail_move",
       "description": "메일 옮기기 (허용했을 때만)"
+    },
+    {
+      "name": "mail_create_folder",
+      "description": "편지함 만들기 (허용했을 때만)"
+    },
+    {
+      "name": "mail_rename_folder",
+      "description": "편지함 이름 바꾸기 (허용했을 때만)"
+    },
+    {
+      "name": "mail_delete_folder",
+      "description": "빈 편지함 삭제하기 (허용했을 때만)"
     },
     {
       "name": "mail_mark",
